@@ -32,11 +32,11 @@ export type ToHost =
 // Dall'oste agli ospiti.
 export type ToGuest =
   // chi c'è al tavolo prima dell'inizio
-  | { t: 'lobby'; members: Member[]; computers: number; you?: string }
+  | { t: 'lobby'; members: Member[]; computers: number; you?: string; boardId?: string }
   // posto assegnato (null = si guarda soltanto)
-  | { t: 'welcome'; seat: number | null }
+  | { t: 'welcome'; seat: number | null; boardId?: string }
   // stato completo dopo ogni mossa; "n" conta le mosse, così si scartano messaggi vecchi
-  | { t: 'state'; state: GameState; n: number; action: Action | null }
+  | { t: 'state'; state: GameState; n: number; action: Action | null; boardId?: string }
   // mossa rifiutata (non è il tuo turno, regola violata…)
   // reason è il testo in italiano; key e p la frase da mostrare nella lingua di chi la riceve
   | { t: 'rejected'; seq: number; reason: string; key?: MsgKey; p?: Params }

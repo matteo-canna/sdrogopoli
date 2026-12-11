@@ -36,6 +36,8 @@ export interface Loan {
   due: number;
   // giro entro cui va restituito (takenRound + LOAN_ROUNDS)
   dueRound: number;
+  // prestito bancario residuo da rimborsare (solo con rules.loans, assente se 0)
+  loan?: number;
 }
 
 export type BotLevel = 'facile' | 'normale' | 'difficile';
@@ -118,7 +120,19 @@ export function loanRepayment(amount: number): number {
   buildCards?: boolean;
   // aste con rilancio minimo crescente: parte da 10 e raddoppia ogni 3 rilanci (regola facoltativa)
   fastAuctions?: boolean;
+  // prestiti bancari: 200 o 400 fino a 600 di debito con 15% di interesse (regola facoltativa)
+  loans?: boolean;
+  // aste segrete ad offerta chiusa (regola facoltativa)
+  secretAuctions?: boolean;
+  // modalità Eroi: abilità passive uniche per ogni personaggio (regola facoltativa)
+  heroes?: boolean;
 }
+
+// ---------- prestiti bancari (regola facoltativa) ----------
+export const LOAN_AMOUNTS = [200, 400] as const;
+export const LOAN_MAX = 600;
+export const LOAN_INTEREST = 0.15;
+export const LOAN_INSTALLMENT = 100;
 
 // ---------- quote di quartiere ed edifici speciali (regole facoltative) ----------
 
@@ -233,12 +247,17 @@ export interface Auction {
   bids?: number;
   // aste in serie dopo una bancarotta verso la banca: caselle ancora da mettere all'asta
   queue?: string[];
+  // asta segreta (regola facoltativa): offerte chiuse per id giocatore
+  secret?: boolean;
+  sealedBids?: Record<number, number>;
 }
 
-// Parte di uno scambio: soldi e caselle che un giocatore cede.
+// Parte di uno scambio: soldi, caselle, eventuali carte uscita prigione e quote di quartiere.
 export interface TradeSide {
   money: number;
   spaces: string[];
+  jailCards?: number;
+  shares?: string[];
 }
 
 // Proposta di scambio del giocatore di turno ("from") a un altro giocatore ("to").
@@ -304,6 +323,8 @@ export interface GameState {
   shares?: Record<string, number[]>;
   // edifici speciali costruiti, per quartiere
   landmarks?: Record<string, Landmark>;
+  // fase di provenienza quando una carta cantiere interrompe una fase diversa da endTurn
+  returnPhase?: Phase;
 }
 
 // Numeri raccolti durante la partita per il riepilogo finale.
