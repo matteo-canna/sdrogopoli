@@ -1298,6 +1298,8 @@ app.addEventListener('click', (e) => {
       return act({ type: 'repayLoan', amount: Number(target.dataset.amount) });
     case 'chooseCard':
       return act({ type: 'chooseCard', option: Number(target.dataset.option) });
+    case 'chooseMortgage':
+      return act({ type: 'chooseMortgage', spaceId: String(target.dataset.space), redeem: target.dataset.redeem === '1' });
     case 'pass':
     case 'acceptTrade':
     case 'rejectTrade':

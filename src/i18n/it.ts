@@ -922,6 +922,11 @@ export const it = {
   'board.isola': 'Isola dei Venti',
   'boardText.isola': '32 caselle, 6 quartieri, 4 traghetti e 2 servizi: vento di mare e aste serrate.',
   'rules.fastAuctions': 'Aste veloci: il rilancio minimo raddoppia ogni 3 offerte',
+  'rules.wealthTax': 'Tassa sul patrimonio: ogni 5 giri il più ricco paga il 5%',
+  'rules.mortgageChoice': "Riscatto dell'ipoteca: chi riceve una casella ipotecata sceglie se riscattarla subito",
+  'mortgageChoice.prompt': '{name}, hai ricevuto {space} ipotecata.',
+  'btn.redeemNow': 'Riscatta subito ({amount})',
+  'btn.keepMortgaged': 'Tienila ipotecata ({amount} di interessi)',
   'rules.loans': 'Prestiti bancari: puoi chiedere 200 o 400 (tetto 600, interesse 15%)',
   'rules.secretAuctions': 'Aste segrete: offerte chiuse con schermata di privacy sul dispositivo',
   'rules.heroes': 'Modalità Eroi: ogni personaggio ottiene un’abilità passiva unica',
@@ -1020,6 +1025,12 @@ export const it = {
   'profile.won': 'Vittoria',
   'profile.lost': '{place}° posto',
   'profile.historyRow': '{date} · {board} · {result} · {rounds} giri · {worth}',
+  // ---- tassa sul patrimonio ----
+  'log.wealthTax': '{name} paga {amount} di tassa sul patrimonio.',
+  // ---- riscatto dell'ipoteca all'acquisto ----
+  'log.redeemsReceived': "{name} riscatta subito {space} pagando {amount} d'ipoteca.",
+  'log.keepsMortgaged': '{name} tiene ipotecata {space} e paga {amount} di interessi.',
+  'err.noMortgageChoice': "Nessuna casella ipotecata su cui scegliere.",
 } as const;
 
 export type MsgKey = keyof typeof it;

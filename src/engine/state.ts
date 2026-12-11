@@ -100,6 +100,12 @@ export interface GameRules {
   secretAuctions?: boolean;
   // modalità Eroi: abilità passive uniche per ogni personaggio (regola facoltativa)
   heroes?: boolean;
+  // tassa sul patrimonio: ogni WEALTH_TAX_EVERY giri chi ha il patrimonio più alto paga
+  // WEALTH_TAX_RATE del proprio patrimonio (regola facoltativa)
+  wealthTax?: boolean;
+  // riscatto dell'ipoteca all'acquisto: chi riceve una casella ipotecata (scambio o bancarotta)
+  // sceglie se riscattarla subito al solo valore dell'ipoteca o tenerla ipotecata pagando ora il 10%
+  mortgageChoice?: boolean;
 }
 
 // ---------- prestiti bancari (regola facoltativa) ----------
@@ -107,6 +113,9 @@ export const LOAN_AMOUNTS = [200, 400] as const;
 export const LOAN_MAX = 600;
 export const LOAN_INTEREST = 0.15;
 export const LOAN_INSTALLMENT = 100;
+
+export const WEALTH_TAX_EVERY = 5;
+export const WEALTH_TAX_RATE = 0.05;
 
 // ---------- quote di quartiere ed edifici speciali (regole facoltative) ----------
 
@@ -206,7 +215,13 @@ export interface Ownership {
 //  - 'endTurn': ha finito di muoversi e può gestire le proprietà o passare il turno
 //  - 'auction': la casella rifiutata va all'asta tra tutti i giocatori
 // cardChoice: chi ha pescato una carta con scelta deve decidere
-export type Phase = 'roll' | 'buy' | 'auction' | 'cardChoice' | 'endTurn' | 'gameOver';
+// mortgageChoice: chi ha ricevuto caselle ipotecate sceglie se riscattarle subito o tenerle ipotecate
+export type Phase = 'roll' | 'buy' | 'auction' | 'cardChoice' | 'mortgageChoice' | 'endTurn' | 'gameOver';
+
+export interface PendingMortgage {
+  playerId: number;
+  spaceId: string;
+}
 
 // Asta in corso: i giocatori rilanciano a turno, chi passa esce dall'asta.
 export interface Auction {
@@ -256,6 +271,10 @@ export interface GameState {
   lastSprint?: SprintFace | null;
   // carta con scelta in attesa di risposta (fase cardChoice)
   pendingCard?: string | null;
+  // caselle ipotecate ricevute in attesa di scelta (fase mortgageChoice)
+  pendingMortgages?: PendingMortgage[];
+  // fase a cui tornare dopo aver scelto su tutte le caselle ipotecate ricevute
+  resumePhase?: Phase | null;
   // "Affitto pieno" attivo per l'arrivo di questo lancio
   sprintRent?: boolean;
   // perché la partita è finita (per il riepilogo)

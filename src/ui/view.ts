@@ -1,6 +1,6 @@
 // Funzioni di rendering: trasformano lo stato del motore in HTML.
 import { board, cards } from '../data';
-import { actingPlayer, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
+import { actingPlayer, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, transferInterest, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
 import { appearanceOf, characterImg, inkOn, playerColor, playerMarks } from './characters';
 import { deckName, cardOption, cardText, spaceName, t, text, tn, type MsgKey } from '../i18n';
 
@@ -405,6 +405,18 @@ export function renderTurnActions(state: GameState, opts?: { secretRevealed?: bo
     }
     b.push(`<button data-action="pass">${t('btn.pass')}</button>`);
     return b.join('');
+  }
+  if (state.phase === 'mortgageChoice' && state.pendingMortgages?.length) {
+    // riscatto dell'ipoteca all'acquisto: una casella alla volta
+    const sid = state.pendingMortgages[0].spaceId;
+    const space = board.spaces.find((s) => s.id === sid);
+    if (space && 'mortgage' in space) {
+      const keep = Math.min(transferInterest(space.mortgage), Math.max(p.money, 0));
+      b.push(`<div class="offer mortgage-choice"><p>${t('mortgageChoice.prompt', { name: escapeHtml(p.name), space: escapeHtml(spaceName(sid)) })}</p></div>`);
+      b.push(`<button class="primary" data-action="chooseMortgage" data-space="${sid}" data-redeem="1" ${p.money < space.mortgage ? 'disabled' : ''}>${t('btn.redeemNow', { amount: money(space.mortgage) })}</button>`);
+      b.push(`<button data-action="chooseMortgage" data-space="${sid}" data-redeem="0">${t('btn.keepMortgaged', { amount: money(keep) })}</button>`);
+      return b.join('');
+    }
   }
   if (state.phase === 'cardChoice') {
     const card = cards.cards.find((c) => c.id === state.pendingCard);
