@@ -183,7 +183,8 @@ export function terrainMesh(t: Terrain, art: THREE.Texture): THREE.Mesh {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let k = 0; k < pos.count; k++) pos.setY(k, t.h[k]);
   geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ map: art, roughness: 0.92, metalness: 0, bumpMap: art, bumpScale: 0.6 });
+  // niente bumpMap: sul disegno costava moltissimo (da 30 a 4 fotogrammi al secondo senza scheda grafica)
+  const mat = new THREE.MeshStandardMaterial({ map: art, roughness: 0.92, metalness: 0 });
   const m = new THREE.Mesh(geo, mat);
   m.receiveShadow = true;
   m.castShadow = true;
