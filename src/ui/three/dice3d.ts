@@ -1,5 +1,6 @@
 // Dadi 3D in avorio smussato con punti smaltati in rilievo: cadono e rotolano fino al risultato del motore.
 import * as THREE from 'three';
+import { boardSide } from './layout';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export const DICE_SECONDS = 0.9;
@@ -36,6 +37,11 @@ export class Dice3D {
   private meshes: THREE.Group[];
   private anim: (DiceAnim | null)[] = [null, null];
   private hideAt = 0;
+  private rotation = new THREE.Matrix4();
+
+  get rolling(): boolean {
+    return !!(this.anim[0] || this.anim[1]);
+  }
 
   get visibleUntil(): number {
     return this.hideAt;
@@ -49,23 +55,27 @@ export class Dice3D {
 
   // Lancia i dadi vicino al punto "at"; restano visibili fino a "hideAt".
   roll(values: [number, number], at: THREE.Vector3, hideAt: number): void {
-    const inward = at.clone().multiplyScalar(-1).setY(0);
-    if (inward.lengthSq() > 0.01) inward.normalize();
-    const side = new THREE.Vector3(-inward.z, 0, inward.x);
-    const center = at.clone().add(inward.multiplyScalar(1.6));
+    const eastWest = Math.abs(at.x) > Math.abs(at.z);
+    const along = eastWest ? at.z : at.x;
+    const edge = boardSide() / 2;
+    const rail = Math.sign((eastWest ? at.x : at.z) || 1) * (edge + 0.43);
+    const offset = THREE.MathUtils.clamp(along, 1.14 - edge, edge - 1.14);
+    const side = eastWest ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    const center = eastWest ? new THREE.Vector3(rail, 0, offset) : new THREE.Vector3(offset, 0, rail);
     values.forEach((v, i) => {
       const die = this.meshes[i];
       const final = FACE_UP[v].clone();
-      final.y += Math.random() * Math.PI * 2;
-      const end = center.clone().add(side.clone().multiplyScalar(i === 0 ? -0.34 : 0.34)).setY(0.18);
-      const start = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.65, 2.45, (Math.random() - 0.5) * 0.65));
+      final.y = (Math.random() - 0.5) * 0.8;
+      const end = center.clone().addScaledVector(side, i ? 0.31 : -0.31).setY(-0.04);
+      const start = end.clone().addScaledVector(side, along > 0 ? -0.52 : 0.52).setY(1.65 + i * 0.22);
       this.anim[i] = {
         start,
         end,
         final,
-        spin: new THREE.Vector3(Math.PI * (4 + i * 2), Math.PI * 2, Math.PI * (2 + i * 2)),
+        spin: new THREE.Vector3((i ? -1 : 1) * Math.PI * 3, Math.PI * 1.5, Math.PI * (2 + i)),
         t: 0,
       };
+      die.scale.setScalar(1);
       die.visible = true;
     });
     this.hideAt = hideAt;
@@ -79,29 +89,27 @@ export class Dice3D {
     this.anim.forEach((a, i) => {
       if (!a) return;
       const die = this.meshes[i];
-      a.t = reduceMotion ? 1 : Math.min(a.t + (dt * speed) / DICE_SECONDS, 1);
+      a.t = reduceMotion || !Number.isFinite(speed) ? 1 : Math.min(a.t + (dt * speed) / DICE_SECONDS, 1);
       const u = a.t;
-      // caduta elastica con due rimbalzi morbidi sul panno
-      const bounce =
-        u < 0.6
-          ? 1 - (u / 0.6) ** 2
-          : u < 0.85
-            ? 0.13 * Math.sin(((u - 0.6) / 0.25) * Math.PI)
-            : 0.035 * Math.sin(((u - 0.85) / 0.15) * Math.PI);
-      const k = Math.min(u / 0.6, 1);
-      die.position.set(
-        a.start.x + (a.end.x - a.start.x) * k,
-        a.end.y + Math.max(bounce, 0) * (a.start.y - a.end.y),
-        a.start.z + (a.end.z - a.start.z) * k,
-      );
-      const ease = 1 - (1 - u) ** 3;
-      die.rotation.set(
-        a.final.x + a.spin.x * (1 - ease),
-        a.final.y + a.spin.y * (1 - ease),
-        a.final.z + a.spin.z * (1 - ease),
-      );
+      const first = 0.51 + i * 0.045;
+      const second = first + 0.26;
+      const arc = (v: number) => 4 * v * (1 - v);
+      const height = u < first
+        ? (a.start.y - a.end.y) * (1 - (u / first) ** 2)
+        : u < second ? 0.33 * arc((u - first) / 0.26) : 0.075 * arc((u - second) / (1 - second));
+      const spin = (1 - u) ** 1.65;
+      die.rotation.set(a.final.x + a.spin.x * spin, a.final.y + a.spin.y * spin, a.final.z + a.spin.z * spin);
+      const m = this.rotation.makeRotationFromQuaternion(die.quaternion).elements;
+      const support = 0.061 + 0.119 * (Math.abs(m[1]) + Math.abs(m[5]) + Math.abs(m[9]));
+      die.position.lerpVectors(a.start, a.end, 1 - (1 - u) ** 1.55);
+      die.position.y = a.end.y + support + height;
       if (u >= 1) this.anim[i] = null;
     });
+    if (this.rolling) this.hideAt = Math.max(this.hideAt, now + 0.85);
+    if (this.hideAt && !this.rolling) {
+      const k = reduceMotion || !Number.isFinite(speed) ? 1 : THREE.MathUtils.smoothstep(this.hideAt - now, 0, 0.18);
+      for (const die of this.meshes) die.scale.setScalar(k);
+    }
     if (this.hideAt && now > this.hideAt) {
       for (const d of this.meshes) d.visible = false;
       this.hideAt = 0;

@@ -5,6 +5,8 @@ import type { Piece, Reaction } from './characters3d';
 import { inkOn } from '../characters';
 
 export interface Hop {
+  origin: number;
+  index: number;
   from: THREE.Vector3;
   to: THREE.Vector3;
   height: number;

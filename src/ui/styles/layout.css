@@ -89,7 +89,8 @@
 
 /* mentre la pedina si muove le azioni del turno aspettano */
 .game.busy .actions button { opacity: 0.5; pointer-events: none; }
-.game.busy .actions::after { content: 'Tocca il tabellone per saltare l\2019animazione'; width: 100%; text-align: center; font-size: 0.85rem; color: var(--muted, inherit); }
+.game3d.busy .card-slot, .game3d.busy .space-tag { display: none; }
+.game.busy .actions[data-skip]::after { content: attr(data-skip); width: 100%; text-align: center; font-size: 0.85rem; color: var(--muted, inherit); }
 
 /* ---------- obiettivi tattili di almeno 44 px sugli schermi touch ---------- */
 @media (pointer: coarse) {

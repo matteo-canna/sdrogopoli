@@ -51,6 +51,7 @@ export interface Piece {
   play(pose: Pose, fade?: number): void;
   setBase(pose: Pose, fade?: number, interrupt?: boolean): void;
   react(reaction: Reaction): void;
+  land(): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -69,13 +70,16 @@ export class IllustratedPiece implements Piece {
   private reactionUntil = 0;
   private time = 0;
   private tilt = 0;
+  private lift = 0;
+  private landing = 1;
+  private shadow?: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private readonly spriteHeight: number;
 
   constructor(texture: THREE.Texture, look: Appearance, height: number) {
     const img = texture.image as { width: number; height: number } | undefined;
     const aspect = img && img.height ? img.width / img.height : 0.68;
     this.spriteHeight = height * 1.3;
-    this.material = new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.08, depthWrite: true });
+    this.material = new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.08, depthWrite: true, toneMapped: false });
     this.sprite = new THREE.Sprite(this.material);
     this.sprite.center.set(0.5, 0.02);
     this.sprite.scale.set(this.spriteHeight * aspect, this.spriteHeight, 1);
@@ -86,10 +90,10 @@ export class IllustratedPiece implements Piece {
     const tint = new THREE.Color(look.color);
     const r = this.spriteHeight * aspect * 0.36;
     const ring = new THREE.Mesh(
-      new THREE.CylinderGeometry(r, r * 1.04, height * 0.05, 32, 1, true),
-      new THREE.MeshStandardMaterial({ color: tint, roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide }),
+      new THREE.CylinderGeometry(r, r * 1.04, height * 0.095, 32, 1, true),
+      new THREE.MeshStandardMaterial({ color: tint.clone().multiplyScalar(0.52), roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide }),
     );
-    ring.position.y = height * 0.025;
+    ring.position.y = height * 0.0475;
     this.root.add(ring);
     this.ownedMeshes.push(ring);
     const disc = new THREE.Mesh(
@@ -97,10 +101,19 @@ export class IllustratedPiece implements Piece {
       new THREE.MeshStandardMaterial({ color: tint, roughness: 0.4, metalness: 0.05 }),
     );
     disc.rotation.x = -Math.PI / 2;
-    disc.position.y = height * 0.05;
+    disc.position.y = height * 0.095;
     disc.receiveShadow = true;
     this.root.add(disc);
     this.ownedMeshes.push(disc);
+
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(r * 0.95, height * 0.018, 6, 32),
+      new THREE.MeshStandardMaterial({ color: 0xffdf83, metalness: 0.48, roughness: 0.27, emissive: 0x603205 }),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = disc.position.y;
+    this.root.add(rim);
+    this.ownedMeshes.push(rim);
 
     const shadowTex = contactShadowTex();
     if (shadowTex) {
@@ -110,6 +123,7 @@ export class IllustratedPiece implements Piece {
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.004;
+      this.shadow = shadow;
       this.root.add(shadow);
       this.ownedMeshes.push(shadow);
     }
@@ -137,54 +151,67 @@ export class IllustratedPiece implements Piece {
     return this.time < this.reactionUntil;
   }
 
+  land(): void {
+    this.landing = 0;
+  }
+
   update(dt: number): void {
     this.time += dt;
     this.poseTime += dt;
-    if (this.reactionUntil && this.time >= this.reactionUntil) {
+    const still = motionReduced();
+    if (this.reactionUntil && (still || this.time >= this.reactionUntil)) {
       this.reactionUntil = 0;
       this.play(this.basePose);
     }
     const t = this.poseTime;
-    const still = motionReduced();
+    this.landing = Math.min(1, this.landing + dt / 0.32);
     let lift = 0;
-    let squash = 1;
-    let tiltTarget = 0;
-    switch (this.pose) {
-      case 'idle':
-        squash = still ? 1 : 1 + Math.sin(this.time * 2.2) * 0.012;
-        break;
-      case 'walk':
-        lift = still ? 0 : Math.abs(Math.sin(t * 9)) * 0.06;
-        tiltTarget = still ? 0 : Math.sin(t * 9) * 0.06;
-        break;
-      case 'jump':
-        lift = still ? 0 : Math.max(0, Math.sin(Math.min(t / 0.6, 1) * Math.PI)) * 0.25;
-        break;
-      case 'cheer':
-        lift = still ? 0 : Math.abs(Math.sin(t * 7)) * 0.18;
-        squash = 1 + (still ? 0 : Math.sin(t * 14) * 0.03);
-        break;
-      case 'collect':
-      case 'build':
-        lift = still ? 0 : Math.max(0, Math.sin(Math.min(t / 0.5, 1) * Math.PI)) * 0.12;
-        squash = 1 + Math.max(0, Math.sin(Math.min(t / 0.8, 1) * Math.PI)) * 0.06;
-        break;
-      case 'hit':
-        tiltTarget = still ? 0 : Math.sin(t * 40) * 0.12 * Math.max(0, 1 - t / 0.6);
-        break;
-      case 'sit':
-        squash = 0.9;
-        break;
-      case 'defeat':
-        tiltTarget = 1.35;
-        break;
+    let tilt = 0;
+    if (!still) {
+      switch (this.pose) {
+        case 'idle':
+          tilt = Math.sin(this.time * 2.2) * 0.013;
+          break;
+        case 'walk':
+          tilt = Math.sin(t * 14) * 0.1;
+          break;
+        case 'jump':
+          tilt = Math.sin(Math.min(t / 0.66, 1) * Math.PI * 2) * 0.26;
+          break;
+        case 'cheer': {
+          const u = (t / 0.6) % 1;
+          lift = 0.24 * 4 * u * (1 - u);
+          tilt = Math.sin(t * 10.47) * 0.19;
+          break;
+        }
+        case 'collect':
+          lift = Math.sin(Math.min(t / 0.5, 1) * Math.PI) * 0.16;
+          tilt = Math.sin(t * 13) * 0.18 * Math.max(0, 1 - t / 0.8);
+          break;
+        case 'build':
+          tilt = Math.sin(t * 18) * 0.16 * Math.max(0, 1 - t / 0.8);
+          break;
+        case 'hit':
+          tilt = Math.sin(t * 33) * 0.26 * Math.max(0, 1 - t / 0.6);
+          break;
+        case 'defeat':
+          tilt = 1.35;
+          break;
+      }
+      tilt += Math.sin(this.landing * 9) * (1 - this.landing) ** 2 * 0.18;
     }
-    // inclinazione morbida (la sconfitta si "corica" piano)
-    this.tilt += (tiltTarget - this.tilt) * Math.min(1, dt * (this.pose === 'defeat' ? 4 : 18));
+    const k = still ? 1 : 1 - Math.exp(-dt * (this.pose === 'defeat' ? 4 : 22));
+    this.tilt += (tilt - this.tilt) * k;
+    this.lift += (lift - this.lift) * k;
     this.material.rotation = this.tilt;
-    this.material.color.setScalar(this.pose === 'defeat' ? 0.6 : this.pose === 'sit' ? 0.85 : 1);
-    this.sprite.position.y = this.spriteHeight * (0.023 + lift * 0.35);
-    this.sprite.scale.y = this.spriteHeight * squash;
+    this.material.color.setScalar(this.pose === 'defeat' ? 0.6 : this.pose === 'sit' ? 0.75 : 1);
+    this.sprite.position.y = this.spriteHeight * (0.067 + this.lift);
+    if (this.shadow) {
+      const y = this.root.parent?.position.y ?? 0;
+      this.shadow.position.y = 0.006 - y;
+      this.shadow.material.opacity = Math.max(0, 1 - y * 1.8);
+      this.shadow.scale.setScalar(1 + y * 0.7);
+    }
   }
 
   dispose(): void {

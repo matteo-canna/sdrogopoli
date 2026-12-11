@@ -288,6 +288,7 @@ export const es: Record<MsgKey, string> = {
   'board3d.resetOverview': 'Restablecer la vista',
   'board3d.ownedBy': 'de {name}',
   'board3d.forSale': 'en venta por {price}',
+  'board3d.skip': 'Toca el tablero para saltar la animación',
   'board3d.loading': 'Preparando el tablero 3D…',
   'confirm.again': 'Toca de nuevo para confirmar',
   'settings.title': 'Ajustes',

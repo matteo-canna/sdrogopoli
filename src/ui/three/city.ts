@@ -16,6 +16,9 @@ import { boardArt } from '../boardArt';
 import bannerVenti from '../../assets/images/striscione_venti.webp';
 import {
   artX,
+  villageLighting,
+  boatWake,
+  shoals,
   deckMesh,
   dioramaData,
   gableGeometry,
@@ -594,6 +597,8 @@ export class City {
   private readonly boardId: string;
   private lampMat = new THREE.MeshStandardMaterial({ color: 0xfff5d6, emissive: 0xffcc66, emissiveIntensity: 0.15, roughness: 0.2 });
   private haloMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false });
+  private groundMat?: THREE.MeshStandardMaterial;
+  private wakes: THREE.Mesh[] = [];
   private waterMat: THREE.MeshStandardMaterial;
   readonly signGroup = new THREE.Group();
   private signSparks: THREE.Mesh[] = [];
@@ -621,6 +626,7 @@ export class City {
   private boatOrbit = { x: LAKE.x, z: LAKE.z, radii: [LAKE.r * 0.58, LAKE.r * 0.42, LAKE.r * 0.26] };
   private boatPaths: THREE.CatmullRomCurve3[] = [];
   private terrain: Terrain | null = null;
+  private draws: { mesh: THREE.Mesh; start: THREE.Vector3; progress: number }[] = [];
   private artMat: THREE.MeshStandardMaterial | null = null;
   private dayWater: number;
   private rotors: THREE.Group[] = [];
@@ -637,11 +643,14 @@ export class City {
   private moonMesh: THREE.Mesh;
   private starsMat: THREE.PointsMaterial;
   private time = 0;
+  private nightWater = new THREE.Color(0x19587c);
+  private boatPoint = new THREE.Vector3();
+  private boatDirection = new THREE.Vector3();
 
   constructor(boardId = 'citta') {
     this.boardId = boardId;
     const rnd = rand(2026);
-    const waterHex = boardId === 'isola' ? 0x22a6c4 : boardId === 'valle' ? 0x2c7ea6 : boardId === 'alpi' ? 0x8fd0e0 : boardId === 'venti' ? 0x1f7fa6 : boardId === 'lago' ? 0x2b7fb4 : 0x2a84be;
+    const waterHex = boardId === 'isola' ? 0x22a6c4 : boardId === 'valle' ? 0x2c7ea6 : boardId === 'alpi' ? 0x8fd0e0 : boardId === 'venti' ? 0x57f4e3 : boardId === 'lago' ? 0x71d2cf : 0x2a84be;
     this.dayWater = waterHex;
     this.waterMat = new THREE.MeshStandardMaterial({
       color: waterHex,
@@ -671,7 +680,7 @@ export class City {
       this.buildStreetLamps();
       this.buildTrafficCars();
     }
-    this.buildFloatingSign();
+    if (!this.terrain) this.buildFloatingSign();
     this.buildCornerLandmarks();
     this.buildHotAirBalloon();
     this.buildBirds(rnd);
@@ -701,6 +710,7 @@ export class City {
     this.starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.24, transparent: true, opacity: 0, depthWrite: false });
     this.group.add(new THREE.Points(starGeo, this.starsMat));
     this.bakeStatic();
+    this.update(0, false);
   }
 
   // La città ha centinaia di pezzi fermi: disegnarli uno per uno rallenta molto i dispositivi deboli.
@@ -711,6 +721,7 @@ export class City {
       this.sunMesh,
       this.moonMesh,
       ...this.boats,
+      ...this.draws.map(d => d.mesh),
       ...this.lamps,
       ...this.cars.map((c) => c.mesh),
       ...this.fountainDrops.map((d) => d.mesh),
@@ -755,13 +766,29 @@ export class City {
       art.colorSpace = THREE.SRGBColorSpace;
       art.anisotropy = 8;
       this.artMat = new THREE.MeshStandardMaterial({ map: art, roughness: 0.55 });
-      this.group.add(terrainMesh(t, art), skirtMesh(t));
+      const land = terrainMesh(t, art);
+      this.groundMat = land.material as THREE.MeshStandardMaterial;
+      villageLighting(data, this.groundMat);
+      this.group.add(land, skirtMesh(t));
       const wm = this.waterMat;
       wm.normalMap = waterNormals();
-      wm.normalScale.set(0.5, 0.5);
-      wm.roughness = 0.04;
+      wm.normalScale.set(0.29, 0.29);
+      if (t.level !== null) wm.map = shoals(t);
+      wm.roughness = 0.305;
       wm.metalness = 0.05;
-      wm.opacity = boardId === 'alpi' ? 0.72 : 0.5;
+      wm.opacity = boardId === 'alpi' ? 0.72 : 0.71;
+      if (boardId === 'venti') {
+        const c = document.createElement('canvas');
+        c.width = c.height = 256;
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#b6b6b6';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = '#fff';
+        ctx.filter = 'blur(3px)';
+        ctx.fillRect(82, 0, 92, 33);
+        wm.alphaMap = new THREE.CanvasTexture(c);
+        wm.opacity = 1;
+      }
       wm.depthWrite = false;
       const water = waterMesh(t, wm);
       this.group.add(water);
@@ -771,6 +798,11 @@ export class City {
     if (boardId === 'venti') this.buildVenti();
     else if (boardId === 'alpi') this.buildAlpi();
     else this.buildLagoPieces();
+    this.wakes = this.boats.map(boat => {
+      const wake = boatWake();
+      boat.add(wake);
+      return wake;
+    });
   }
 
   // quota del suolo sotto un punto del disegno (pixel)
@@ -841,7 +873,7 @@ export class City {
   private buildDioramaHouses(data: DioramaData, boardId: string): void {
     const skip = City.SKIP[boardId] ?? [];
     const rnd = rand(77);
-    const tall = boardId === 'lago' ? 1.3 : 1;
+    const tall = boardId === 'lago' ? 1.49 : 1.2;
     data.houses.forEach(([x, z, w, d, rot, roofHex, wallHex], k) => {
       const px = ((x + 4.5) / 9) * 1024, py = ((z + 4.5) / 9) * 1024;
       if (skip.some(([a, b, c, e]) => px >= a && px <= c && py >= b && py <= e)) return;
@@ -858,7 +890,7 @@ export class City {
     data.trees.forEach(([x, z, s, hex], k) => {
       if (t.isWater(x, z)) return;
       const kind: TreeKind = boardId === 'alpi' ? 'pine' : boardId === 'venti' ? (k % 3 === 0 ? 'cypress' : 'olive') : k % 4 === 0 ? 'cypress' : 'oak';
-      const tree = makeTree(kind, s, hex, k + 1);
+      const tree = makeTree(kind, s * (kind === 'pine' ? 1.16 : 1.36), hex, k + 1);
       tree.position.set(x, t.groundUnder(x, z, 0.03) - 0.01, z);
       this.group.add(tree);
     });
@@ -867,7 +899,40 @@ export class City {
   // Mazzi di carte veri sopra quelli dipinti
   private addDecks(corners: [number, number][][]): void {
     if (!this.terrain || !this.artMat) return;
-    for (const c of corners) this.group.add(deckMesh(this.terrain, this.artMat, c, 0.17));
+    for (const c of corners) {
+      const stack = deckMesh(this.terrain, this.artMat, c, 0.17);
+      const face = stack.children[0] as THREE.Mesh;
+      const geometry = face.geometry.clone();
+      geometry.computeBoundingBox();
+      const start = geometry.boundingBox!.getCenter(new THREE.Vector3());
+      const card = new THREE.Mesh(geometry.center(), this.artMat);
+      card.castShadow = true;
+      card.visible = false;
+      this.draws.push({ mesh: card, start, progress: 1 });
+      this.group.add(stack, card);
+    }
+  }
+
+  draw(deck: 'sorte' | 'quartiere'): void {
+    const card = this.draws[deck === 'sorte' ? 1 : 0];
+    if (card) card.progress = 0;
+  }
+
+  updateDraws(dt: number, still: boolean): boolean {
+    let active = false;
+    for (const card of this.draws) {
+      if (card.progress === 1) continue;
+      const u = card.progress = still ? 1 : Math.min(1, card.progress + dt / 0.66);
+      const lift = Math.sin(Math.PI * u);
+      const mesh = card.mesh;
+      mesh.visible = u < 1;
+      mesh.position.copy(card.start);
+      mesh.position.y += lift * 0.64;
+      mesh.position.x -= Math.sign(card.start.x) * lift * 0.24;
+      mesh.rotation.set(lift * 0.32, lift * 0.24, Math.sin(u * Math.PI * 2) * 0.16);
+      active ||= mesh.visible;
+    }
+    return active;
   }
 
   // Le barche girano su percorsi chiusi nell'acqua (pixel del disegno)
@@ -2224,6 +2289,7 @@ export class City {
     }
     bg.add(skirt, flame, basket);
     bg.position.set(-2.4, 3.05, 2.2);
+    if (this.terrain) bg.scale.setScalar(0.72);
     this.balloonGroup = bg;
     this.group.add(bg);
   }
@@ -2350,9 +2416,7 @@ export class City {
   // ---------- 6. SCRITTA AEREA FLUTTUANTE 3D: "Gioco FOLLE!" (sollevata sopra lo skyline!) ----------
   private buildFloatingSign(): void {
     const { map, emissive } = floatingSignTextures();
-    // sui plastici in rilievo la scritta vola più in alto e più piccola: non copre i monumenti
-    this.signGroup.position.set(0, this.terrain ? 4.7 : 3.45, 0);
-    if (this.terrain) this.signGroup.scale.setScalar(0.72);
+    this.signGroup.position.set(0, 3.45, 0);
 
     const w = 3.85, h = 1.18, depth = 0.16;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, depth), BRASS_TRIM);
@@ -2616,8 +2680,9 @@ export class City {
     // di giorno aloni e stelle sono invisibili: non si disegnano proprio
     this.haloMat.visible = this.haloMat.opacity > 0.005;
     this.carLightsMat.emissiveIntensity = 0.2 + glow * 2.2;
+    if (this.groundMat) this.groundMat.emissiveIntensity = glow * 0.64;
     this.signBeamMat.opacity = 0.03 + glow * 0.14;
-    this.waterMat.color.setHex(this.dayWater).lerp(new THREE.Color(0x0f2544), n);
+    this.waterMat.color.setHex(this.dayWater).lerp(this.nightWater, n);
     this.cloudMat.color.setHex(0xffffff).lerp(new THREE.Color(0x2d3b5c), n);
     this.cloudMat.opacity = 0.84 - n * 0.34;
     this.starsMat.opacity = THREE.MathUtils.smoothstep(n, 0.45, 0.95) * 0.92;
@@ -2639,7 +2704,7 @@ export class City {
     this.time += dt;
 
     // 1. Scritta fluttuante "Gioco Folle!" ben sopra lo skyline
-    this.signGroup.position.y = (this.terrain ? 4.7 : 3.48) + Math.sin(this.time * 1.7) * 0.16;
+    this.signGroup.position.y = 3.48 + Math.sin(this.time * 1.7) * 0.16;
     this.signGroup.rotation.y = this.time * 0.38;
     this.signGroup.rotation.z = Math.sin(this.time * 1.1) * 0.035;
     this.signSparks.forEach((sp, i) => {
@@ -2655,8 +2720,11 @@ export class City {
         if (path) {
           // tabelloni illustrati: la barca segue il suo giro nell'acqua
           const u = (this.time * (0.018 + i * 0.004) + i * 0.37) % 1;
-          const p = path.getPointAt(u);
-          const tg = path.getTangentAt(u);
+          const p = path.getPointAt(u, this.boatPoint);
+          const tg = path.getTangentAt(u, this.boatDirection);
+          const wake = this.wakes[i];
+          wake.scale.z = 1 + 0.09 * Math.sin(this.time * 4.3 + i);
+          wake.scale.x = 1 + 0.05 * Math.sin(this.time * 3.8 + i);
           const wy = this.terrain ? this.terrain.waterY(p.x, p.z) : 0;
           b.position.set(p.x, wy - 0.012 + Math.sin(this.time * 2.4 + i) * 0.006, p.z);
           b.rotation.y = -Math.atan2(tg.z, tg.x);
@@ -2707,9 +2775,9 @@ export class City {
     if (this.balloonGroup && this.balloonGroup.visible) {
       const a = this.time * 0.14;
       this.balloonGroup.position.set(
-        Math.cos(a) * 3.15,
+        Math.cos(a) * 3.49,
         2.95 + Math.sin(this.time * 0.9) * 0.22,
-        Math.sin(a * 0.85) * 2.85,
+        Math.sin(a) * 3.22,
       );
       this.balloonGroup.rotation.y = -a;
       this.balloonGroup.rotation.z = Math.sin(this.time * 0.7) * 0.04;

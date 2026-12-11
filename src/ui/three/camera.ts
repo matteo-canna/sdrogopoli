@@ -1,61 +1,69 @@
-// Camera: segue la pedina di turno da dietro le spalle, oppure mostra tutto il tabellone.
 import * as THREE from 'three';
+import { turnTowards } from './layout';
 
 export type CameraMode = 'follow' | 'overview';
-const UP = new THREE.Vector3(0, 1, 0);
-
 export const MIN_ZOOM = 0.45;
 export const MAX_ZOOM = 1.8;
 
 export class CameraRig {
-  // scelte di chi guarda: giro intorno al punto guardato (radianti) e distanza (1 = quella proposta)
   yaw = 0;
   zoom = 1;
   private target = new THREE.Vector3();
-  private pos = new THREE.Vector3(0, 14, 11);
   private lookAt = new THREE.Vector3();
+  private orbit = 0;
+  private elevation = 1.04;
+  private distance = 18;
+  private freeWidth = 1;
+  private freeHeight = 1;
+  private initialized = false;
+  settled = false;
 
-  // "spread" = quanto è grande il tabellone rispetto a quello da 40 caselle: la vista
-  // d'insieme si avvicina sui tabelloni più corti, così riempiono lo schermo allo stesso modo.
-  constructor(private camera: THREE.PerspectiveCamera, private spread = 1) {
-    camera.position.copy(this.pos);
-  }
+  constructor(private camera: THREE.PerspectiveCamera, private spread = 1) {}
 
-  // "token" null = vista d'insieme.
-  update(dt: number, token: THREE.Object3D | null, reduceMotion: boolean): void {
-    if (!token) {
-      this.target.set(0, 0, 0);
-      this.pos.set(0, 12 * this.spread, 9.5 * this.spread);
+  update(dt: number, token: THREE.Object3D | null, reduceMotion: boolean, dice = false): void {
+    const p = token?.position;
+    const bearing = p ? Math.atan2(p.x, p.z) : 0;
+    const elevation = p ? 0.69 : 1.06;
+    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const k = reduceMotion || !this.initialized ? 1 : 1 - Math.exp(-dt * 5.8);
+    this.orbit = turnTowards(this.orbit, bearing + this.yaw, k);
+    const sin = Math.sin(this.orbit), cos = Math.cos(this.orbit);
+    let distance = 6.85;
+    if (p) {
+      const focus = dice ? 0.93 : 0.8;
+      this.target.set(p.x * focus, dice ? 0.34 : 0.22, p.z * focus);
+      if (dice) distance += 0.5;
+      if (this.camera.aspect * this.freeWidth < 0.65) distance += 0.42;
     } else {
-      // la camera sta all'esterno del tabellone, alle spalle della pedina, e guarda verso il centro
-      const p = token.position;
-      const out = new THREE.Vector3(p.x, 0, p.z);
-      if (out.lengthSq() < 0.01) out.set(0, 0, 1);
-      out.normalize();
-      this.target.set(p.x * 0.8, 0, p.z * 0.8);
-      this.pos.set(p.x + out.x * 3.4, 3.7, p.z + out.z * 3.4);
+      const half = 5.5 * this.spread + 1.09;
+      const extent = half * (Math.abs(sin) + Math.abs(cos));
+      const horizontal = tan * this.camera.aspect * this.freeWidth * 0.97;
+      const vertical = tan * this.freeHeight * 0.95;
+      const depth = extent * Math.cos(elevation);
+      distance = Math.max(extent / horizontal + depth, extent * Math.sin(elevation) / vertical + 0.6);
+      const shift = extent * depth / distance;
+      this.target.set(sin * shift, 0, cos * shift);
     }
-    if (this.yaw || this.zoom !== 1) {
-      const off = this.pos.clone().sub(this.target).applyAxisAngle(UP, this.yaw).multiplyScalar(this.zoom);
-      this.pos.copy(this.target).add(off);
-    }
-    // inseguimento morbido (indipendente dalla frequenza dei fotogrammi)
-    const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 3);
-    this.camera.position.lerp(this.pos, k);
+    distance *= this.zoom;
     this.lookAt.lerp(this.target, k);
+    this.distance += (distance - this.distance) * k;
+    this.elevation += (elevation - this.elevation) * k;
+    const radius = this.distance * Math.cos(this.elevation);
+    this.camera.position.set(radius * sin, this.distance * Math.sin(this.elevation), radius * cos).add(this.lookAt);
     this.camera.lookAt(this.lookAt);
+    this.initialized = true;
+    this.settled = this.lookAt.distanceToSquared(this.target) < 1e-5 &&
+      Math.abs(distance - this.distance) < 0.004 && Math.abs(Math.sin((this.orbit - bearing - this.yaw) / 2)) < 0.0004;
   }
 
-  // Gesti: girare intorno e avvicinarsi.
   rotate(delta: number): void {
     this.yaw = Math.atan2(Math.sin(this.yaw + delta), Math.cos(this.yaw + delta));
   }
 
   zoomBy(factor: number): void {
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor));
+    this.zoom = THREE.MathUtils.clamp(this.zoom * factor, MIN_ZOOM, MAX_ZOOM);
   }
 
-  // Vero se chi guarda ha girato o avvicinato la camera.
   get moved(): boolean {
     return Math.abs(this.yaw) > 1e-3 || Math.abs(this.zoom - 1) > 1e-3;
   }
@@ -65,15 +73,10 @@ export class CameraRig {
     this.zoom = 1;
   }
 
-  // Vero quando la camera è arrivata dove deve stare.
-  get settled(): boolean {
-    return this.camera.position.distanceToSquared(this.pos) < 1e-4 && this.lookAt.distanceToSquared(this.target) < 1e-4;
-  }
-
-  // Su schermi stretti allarga il campo visivo per vedere tutto il tabellone.
-  resize(w: number, h: number): void {
-    this.camera.aspect = w / h;
-    this.camera.fov = w / h < 0.8 ? 60 : 45;
-    this.camera.updateProjectionMatrix();
+  resize(w: number, h: number, left = 0, right = 0, bottom = 0, top = 0): void {
+    this.freeWidth = Math.max(0.25, 1 - (left + right) / w);
+    this.freeHeight = Math.max(0.4, 1 - (bottom + top) / h);
+    this.camera.fov = w / h < 0.8 ? 55 : 42;
+    this.camera.setViewOffset(w, h, (right - left) / 2, (bottom - top) / 2, w, h);
   }
 }

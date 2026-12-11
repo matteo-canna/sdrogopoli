@@ -1,3 +1,4 @@
+import { toolIcon } from './mapTools';
 // Controller dell'interfaccia: collega i clic alle azioni del motore e ridisegna la pagina.
 // Le parti più grandi stanno in moduli separati: schermata iniziale (setup.ts), partita salvata
 // e "Annulla" (session.ts), turni del computer (bots.ts), suoni (sounds.ts), preferenze (prefs.ts).
@@ -634,8 +635,8 @@ function controlsHtml(s: GameState): string {
   const waiting = s.phase !== 'gameOver' && !myTurn(s);
   const actor = actingPlayer(s);
   const actions = waiting
-    ? `<div class="actions waiting"><p class="wait">${mySeat() === null ? `👀 ${t('online.watching')}` : `⏳ ${t('online.waitTurn', { name: `<strong>${escapeHtml(s.players[actor].name)}</strong>` })}`}${seatNote(actor)}</p></div>`
-    : `${iAmAway() ? `<p class="away-note" role="status">🤖 ${t('online.awayNote')}</p>` : ''}<div class="actions">${renderTurnActions(s, { secretRevealed: secretRevealedFor === actor, online: !!online })}${undoButton()}</div>`;
+    ? `<div class="actions waiting" data-skip="${t('board3d.skip')}"><p class="wait">${mySeat() === null ? `👀 ${t('online.watching')}` : `⏳ ${t('online.waitTurn', { name: `<strong>${escapeHtml(s.players[actor].name)}</strong>` })}`}${seatNote(actor)}</p></div>`
+    : `${iAmAway() ? `<p class="away-note" role="status">🤖 ${t('online.awayNote')}</p>` : ''}<div class="actions" data-skip="${t('board3d.skip')}">${renderTurnActions(s, { secretRevealed: secretRevealedFor === actor, online: !!online })}${undoButton()}</div>`;
   return `
     ${tradeDraft && !waiting ? renderTradeEditor(s, tradeDraft) : actions}
     ${saysHtml()}
@@ -685,38 +686,27 @@ function infoHtml(s: GameState): string {
     </details>`;
 }
 
-function soundButtons(): string {
-  return `<button data-action="toggleSfx" aria-pressed="${audio.sfxOn}" aria-label="${t('tools.sfx')}" title="${t('tools.sfx')}">${audio.sfxOn ? '🔊' : '🔇'}<span class="lbl"> ${t('tools.sfxShort')}</span></button>
-    <button data-action="toggleMusic" aria-pressed="${audio.musicOn}" aria-label="${t('tools.music')}" title="${t('tools.music')}">${audio.musicOn ? '🎵' : '🚫'}<span class="lbl"> ${t('tools.music')}</span></button>`;
-}
-
-function settingsButton(): string {
-  return `<button data-action="settings" aria-label="${t('settings.title')}" title="${t('settings.hint')}">⚙️<span class="lbl"> ${t('settings.title')}</span></button>`;
-}
-
-// "📊 Panoramica" → icona sempre visibile, parola nascosta quando la barra è stretta (come gli altri pulsanti)
-function iconLabel(text: string): string {
-  const i = text.indexOf(' ');
-  return i < 0 ? text : `${text.slice(0, i)}<span class="lbl"> ${text.slice(i + 1)}</span>`;
-}
-
-function viewButtons(): string {
-  const cam = viewMode === '3d'
-    ? `<button data-action="camera" aria-label="${cameraMode === 'follow' ? t('tools.overview') : t('tools.follow')}">${cameraMode === 'follow' ? `🗺️<span class="lbl"> ${t('tools.overview')}</span>` : `🎥<span class="lbl"> ${t('tools.follow')}</span>`}</button>`
-    : '';
-  const toggle = webglAvailable()
-    ? `<button data-action="toggleView" aria-label="${viewMode === '3d' ? t('tools.view2d') : t('tools.view3d')}">${viewMode === '3d' ? `🔲<span class="lbl"> ${t('tools.view2d')}</span>` : `🧊<span class="lbl"> ${t('tools.view3d')}</span>`}</button>`
-    : '';
-  const [icon, skyKey] = SKY_LABELS[skyMode];
-  const label = t(skyKey);
-  const sky = viewMode === '3d'
-    ? `<button data-action="sky" aria-label="${t('tools.sky', { label })}" title="${t('tools.sky', { label })}">${icon}<span class="lbl"> ${label}</span></button>`
-    : '';
+function viewButtons(part: 'all' | 'map' | 'extra' = 'all'): string {
+  const button = (action: string, icon: Parameters<typeof toolIcon>[0], label: string, short = label, pressed?: boolean) =>
+    `<button data-action="${action}" aria-label="${label}" title="${label}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${toolIcon(icon)}<span class="lbl"> ${short}</span></button>`;
+  const follow = cameraMode === 'follow';
+  const three = viewMode === '3d';
+  const skyLabel = t(SKY_LABELS[skyMode][1]);
   const speedLabel = t(`speed.${speed.id}` as MsgKey);
-  const speedBtn = `<button data-action="speed" aria-label="${t('tools.speed', { label: speedLabel })}" title="${t('tools.speed', { label: speedLabel })}">${speed.icon}<span class="lbl"> ${speedLabel}</span></button>`;
-  const overviewBtn = `<button data-action="openOverview" aria-label="${t('overview.title')}" title="${t('overview.title')}">${iconLabel(t('overview.button'))}</button>`;
-  const shortcutsBtn = `<button data-action="openShortcuts" aria-label="${t('shortcuts.title')}" title="${t('shortcuts.title')}">${iconLabel(t('shortcuts.button'))}</button>`;
-  return cam + sky + toggle + speedBtn + overviewBtn + shortcutsBtn + soundButtons() + settingsButton();
+  const map = [
+    three ? button('camera', follow ? 'overview' : 'follow', t(follow ? 'tools.overview' : 'tools.follow')) : '',
+    three ? button('sky', skyMode, t('tools.sky', { label: skyLabel }), skyLabel) : '',
+    webglAvailable() ? button('toggleView', three ? 'grid' : 'cube', t(three ? 'tools.view2d' : 'tools.view3d')) : '',
+    button('speed', speed.id, t('tools.speed', { label: speedLabel }), speedLabel),
+    button('openOverview', 'chart', t('overview.title'), t('overview.button').replace(/^\S+ /, '')),
+    button('settings', 'settings', t('settings.title')),
+  ].join('');
+  const extra = [
+    button('openShortcuts', 'keyboard', t('shortcuts.title'), t('shortcuts.button').replace(/^\S+ /, '')),
+    button('toggleSfx', audio.sfxOn ? 'sound' : 'muted', t('tools.sfx'), t('tools.sfxShort'), audio.sfxOn),
+    button('toggleMusic', 'music', t('tools.music'), t('tools.music'), audio.musicOn),
+  ].join('');
+  return part === 'map' ? map : part === 'extra' ? extra : map + extra;
 }
 
 function render(): void {
@@ -875,8 +865,8 @@ function fillPanels(s: GameState): void {
   app.querySelector('.players-list')!.innerHTML = renderPlayers(s);
   // sul telefono, nel 2D, i comandi della vista stanno nel cassetto
   const toolsInDrawer = phone && viewMode === '2d';
-  app.querySelector('.view-buttons.overlay')!.innerHTML = toolsInDrawer ? '' : viewButtons();
-  app.querySelector('.view-buttons.in-drawer')!.innerHTML = toolsInDrawer ? viewButtons() : '';
+  app.querySelector('.view-buttons.overlay')!.innerHTML = toolsInDrawer ? '' : viewButtons(phone ? 'map' : 'all');
+  app.querySelector('.view-buttons.in-drawer')!.innerHTML = phone ? viewButtons(toolsInDrawer ? 'all' : 'extra') : '';
   app.querySelector('.card-slot')!.innerHTML = selected ? renderSpaceCard(s, selected) : '';
   const modalSlot = app.querySelector('.modal-slot');
   if (modalSlot) {

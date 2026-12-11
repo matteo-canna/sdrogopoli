@@ -291,6 +291,7 @@ export const it = {
   'board3d.resetOverview': 'Rimetti la vista',
   'board3d.ownedBy': 'di {name}',
   'board3d.forSale': 'in vendita a {price}',
+  'board3d.skip': 'Tocca il tabellone per saltare l’animazione',
   'board3d.loading': 'Preparo il tabellone 3D…',
   'confirm.again': 'Tocca di nuovo per confermare',
   'settings.title': 'Impostazioni',

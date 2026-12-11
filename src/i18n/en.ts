@@ -297,6 +297,7 @@ export const en: Record<MsgKey, string> = {
   'board3d.resetOverview': 'Reset the view',
   'board3d.ownedBy': 'owned by {name}',
   'board3d.forSale': 'for sale at {price}',
+  'board3d.skip': 'Tap the board to skip the animation',
   'board3d.loading': 'Setting up the 3D board…',
   'confirm.again': 'Tap again to confirm',
   'settings.title': 'Settings',

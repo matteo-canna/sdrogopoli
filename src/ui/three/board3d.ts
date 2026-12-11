@@ -9,7 +9,8 @@ import { CHARACTER_HEIGHT, HOP_SECONDS, boardSide, boardSize, restYaw, spaceCent
 import { DICE_SECONDS, Dice3D } from './dice3d';
 import { CameraRig, type CameraMode } from './camera';
 export type { CameraMode } from './camera';
-import { buildBoard } from './tiles';
+import type { Coast } from './coast';
+import { buildBoard, tileEdges } from './tiles';
 import { makeLandmark, makeMarker, makeOwnerFlag, makeShareBadges, makeToken, reactionFor, type TokenView } from './pieces';
 import { City, makeHotel, makeHouse, skyAt, SKY_STEPS, type SkyMode } from './city';
 import { BurstFX } from './effects';
@@ -23,6 +24,9 @@ export class Board3D {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(45, 1, 0.1, 140);
   private tiles: THREE.Mesh[] = [];
+  private coast!: Coast;
+  private edges!: ReturnType<typeof tileEdges>;
+  private night = 0;
   private buildings: THREE.Group[] = [];
   private ownerMarkers: THREE.Mesh[] = [];
   private tokens: TokenView[] = [];
@@ -41,7 +45,6 @@ export class Board3D {
   private skyMoving = false;
   private busy = false;
   private dice!: Dice3D;
-  private tokensWaitUntil = 0;
   // velocità delle animazioni: 1 normale, 2 doppia; Infinity = istantanea (niente animazioni)
   speed = 1;
   // qualità grafica: la scelta delle impostazioni e il gradino che si sta usando
@@ -75,6 +78,7 @@ export class Board3D {
   private hemi = new THREE.HemisphereLight(0xffffff, 0x6f7f6e, 1.4);
   private sun = new THREE.DirectionalLight(0xfffaf0, 2.3);
   private rim = new THREE.DirectionalLight(0xc8e4ff, 0.55);
+  private pendingDraw: 'sorte' | 'quartiere' | null = null;
   private city = new City(currentBoard());
   private fx = new BurstFX();
   private popAnims: { obj: THREE.Object3D; t: number }[] = [];
@@ -119,7 +123,7 @@ export class Board3D {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // colori da pellicola
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.96;
     container.appendChild(this.renderer.domElement);
 
     this.buildScene();
@@ -167,7 +171,8 @@ export class Board3D {
     sun.castShadow = true;
     sun.shadow.mapSize.set(QUALITY_SETTINGS.alta.shadowMap, QUALITY_SETTINGS.alta.shadowMap);
     const sc = sun.shadow.camera;
-    sun.shadow.bias = -0.0004;
+    sun.shadow.bias = -0.00023;
+    sun.shadow.normalBias = 0.009;
     sc.left = sc.bottom = -9.5;
     sc.right = sc.top = 9.5;
     sc.near = 1;
@@ -183,7 +188,9 @@ export class Board3D {
     this.scene.add(this.city.group);
     this.scene.add(this.fx.group);
 
-    const { tiles, buildings } = buildBoard(this.scene, this.renderer);
+    const { tiles, buildings, coast } = buildBoard(this.scene, this.renderer);
+    this.coast = coast;
+    this.edges = tileEdges(tiles);
     this.tiles = tiles;
     this.buildings = buildings;
   }
@@ -193,18 +200,20 @@ export class Board3D {
   // Fa cadere e rotolare i dadi vicino alla pedina, fermandoli sul risultato del motore.
   showDice(values: [number, number], playerId: number): void {
     this.wake();
+    this.setHovered(null);
     const token = this.tokens[playerId]?.mesh;
     const at = token ? token.position.clone().setY(0) : new THREE.Vector3();
     const fast = this.reduceMotion || !Number.isFinite(this.speed);
     this.dice.roll(values, at, this.clock.elapsedTime + (fast ? 2 : DICE_SECONDS / this.speed + 2.2));
-    this.tokensWaitUntil = this.clock.elapsedTime + (fast ? 0 : DICE_SECONDS / this.speed);
+    if (fast) this.dice.finish();
   }
 
   // Salta le animazioni in corso: dadi fermi sul risultato e pedine già arrivate.
   skip(): void {
     this.wake();
     this.dice.finish();
-    this.tokensWaitUntil = 0;
+    this.pendingDraw = null;
+    this.city.updateDraws(0, true);
     for (const t of this.tokens) {
       const last = t.queue.at(-1);
       if (!last) continue;
@@ -240,6 +249,11 @@ export class Board3D {
       this.lastState = null;
     }
     const prev = this.lastState;
+    if (prev && prev !== state && !this.reduceMotion && Number.isFinite(this.speed)) {
+      for (const deck of ['sorte', 'quartiere'] as const) {
+        if (prev.decks[deck][0] !== state.decks[deck][0]) this.pendingDraw = deck;
+      }
+    }
     this.lastState = state;
     this.fillTag();
 
@@ -314,6 +328,7 @@ export class Board3D {
         }
         mesh.add(character.root);
         view.character = character;
+        this.wake();
       })
       .catch(() => {
         /* modello non disponibile: resta la pedina semplice */
@@ -333,12 +348,15 @@ export class Board3D {
     else for (let k = 1; k <= forward; k++) path.push((from + k) % SIZE);
 
     let prev = view.queue.length ? view.queue[view.queue.length - 1].to : view.mesh.position.clone();
+    let origin = from;
     for (const idx of path) {
       const next = this.tokenRest(playerId, idx);
-      view.queue.push({ from: prev, to: next, height: path.length === 1 && jailed ? 2 : view.character ? 0.08 : 0.45 });
+      view.queue.push({ origin, index: idx, from: prev, to: next, height: path.length === 1 && jailed ? 2 : view.character ? 0.24 : 0.4 });
+      origin = idx;
       prev = next;
     }
-    if (this.reduceMotion) {
+    if (this.reduceMotion || !Number.isFinite(this.speed)) {
+      view.hopTime = 0;
       view.mesh.position.copy(prev);
       view.queue = [];
     }
@@ -373,9 +391,10 @@ export class Board3D {
         // bandierina del proprietario: il suo colore e la sua sigla, così si riconosce anche senza i colori
         const flag = makeOwnerFlag(ownerColor, playerMarks(state.players)[own.owner], own.mortgaged);
         // nell'angolo esterno della casella, lontano dalle case
-        flag.position.set(0.3, 0, 0.64);
+        flag.position.set(0.384, 0, 0.53);
         this.placeOnBand(flag, i);
         group.add(flag);
+        if (animateNew && !this.reduceMotion && Number.isFinite(this.speed) && group.userData.owner !== own.owner) this.startPop(flag);
         if (own.houses === 5) {
           const hotel = makeHotel(ownerColor);
           this.placeOnBand(hotel, i);
@@ -400,6 +419,7 @@ export class Board3D {
           }
         }
       }
+      group.userData.owner = own?.owner;
       if (lm) {
         const owner = state.players[lm.owner];
         if (owner) {
@@ -447,10 +467,26 @@ export class Board3D {
     if (spaceId === this.selected) return;
     this.selected = spaceId;
     this.fillTag();
-    for (const tile of this.tiles) {
-      const top = (tile.material as THREE.MeshStandardMaterial[])[2];
-      top.emissive.setHex(tile.userData.spaceId === spaceId ? 0x2f6f4f : 0x000000);
-      top.emissiveIntensity = 0.35;
+  }
+
+  private updateEdges(dt: number, still: boolean): void {
+    const token = this.tokens[this.currentPlayer];
+    const next = this.dice.rolling ? undefined : token?.queue[0];
+    const active = this.dice.rolling && token?.queue.length
+      ? token.queue[0].origin
+      : next?.index ?? token?.shownPosition;
+    const k = still ? 1 : 1 - Math.exp(-dt * 14);
+    for (let i = 0; i < this.tiles.length; i++) {
+      const tile = this.tiles[i];
+      const focus = !this.busy && (tile.userData.spaceId === this.hovered || tile.userData.spaceId === this.selected);
+      const edge = this.edges[i];
+      const mat = edge.material;
+      const opacity = focus ? 1 : i === active ? (still ? 1 : 0.87 + 0.13 * Math.sin(this.clock.elapsedTime * 4)) : 0;
+      mat.opacity += (opacity - mat.opacity) * k;
+      mat.color.setHex(focus ? 0x42f7ef : 0xffc421);
+      edge.visible = mat.opacity > 0.01;
+      const face = (tile.material as THREE.MeshStandardMaterial[])[1];
+      face.emissiveIntensity = 0.045 + 0.38 * this.night + 0.2 * mat.opacity;
     }
   }
 
@@ -492,12 +528,14 @@ export class Board3D {
     this.fog.color.setHex(k.bg);
     this.hemi.color.setHex(k.hemiSky);
     this.hemi.groundColor.setHex(k.hemiGround);
-    this.hemi.intensity = k.hemi;
+    this.hemi.intensity = k.hemi * 0.84;
     this.sun.color.setHex(k.sunColor);
     this.sun.intensity = k.sun;
     this.sun.position.set(Math.cos(k.sunAngle + 0.9) * 10, 12, Math.sin(k.sunAngle + 0.9) * 10);
-    this.rim.color.setHex(k.night > 0.45 ? 0x7aa4e8 : 0xd8ecff);
-    this.rim.intensity = k.night > 0.45 ? 0.72 : 0.52;
+    this.rim.color.setHex(0xd8ecff).lerp(this.skyColor, k.night * 0.5);
+    this.rim.intensity = 0.48 + 0.28 * k.night;
+    this.night = k.night;
+    this.scene.environmentIntensity = 0.36 - 0.27 * k.night;
     this.city.setNight(k.night, k.sunAngle);
   }
 
@@ -507,14 +545,16 @@ export class Board3D {
     this.frame = requestAnimationFrame(this.loop);
     const dt = Math.min(this.clock.getDelta(), 0.1);
     let moving = false;
-    if (!Number.isFinite(this.speed)) this.skip();
-    this.dice.update(dt, this.speed, this.reduceMotion, this.clock.elapsedTime);
-    const diceRolling = this.clock.elapsedTime < this.tokensWaitUntil;
+    const still = this.reduceMotion || !Number.isFinite(this.speed);
+    const playDt = still ? dt : dt * this.speed;
+    if (still && (this.dice.rolling || this.tokens.some(t => t.queue.length))) this.skip();
+    this.dice.update(dt, this.speed, still, this.clock.elapsedTime);
+    const diceRolling = this.dice.rolling;
     const turnK = 1 - Math.exp(-dt * 10);
     // le reazioni partono quando tutti sono fermi (chi incassa aspetta che arrivi chi paga)
     const allStill = !diceRolling && !this.tokens.some((t) => t.queue.length);
     for (const t of this.tokens) {
-      t.character?.update(dt);
+
       if (t.hideAt && this.clock.elapsedTime > t.hideAt) {
         t.mesh.visible = false;
         t.hideAt = 0;
@@ -527,7 +567,7 @@ export class Board3D {
           const winner = this.winner === this.tokens.indexOf(t);
           t.character.setBase(winner ? 'cheer' : t.inJail ? 'sit' : 'idle');
           if (allStill && t.pendingReaction) {
-            if (!this.reduceMotion && !winner) {
+            if (!still && !winner) {
               t.character.react(t.pendingReaction);
               if (Number.isFinite(this.speed) && (t.pendingReaction === 'collect' || t.pendingReaction === 'cheer')) {
                 const origin = t.mesh.position.clone();
@@ -539,24 +579,31 @@ export class Board3D {
           }
           t.mesh.rotation.y = turnTowards(t.mesh.rotation.y, restYaw(t.mesh.position), turnK);
         }
+        t.character?.update(playDt);
         continue;
       }
       moving = true;
       // la pedina parte quando i dadi si sono fermati
-      t.hopTime += dt * this.speed;
+      t.hopTime += playDt;
       const big = hop.height > 1;
       const dur = big ? HOP_SECONDS * 3 : HOP_SECONDS;
       const u = Math.min(t.hopTime / dur, 1);
-      t.mesh.position.lerpVectors(hop.from, hop.to, u);
-      t.mesh.position.y = Math.sin(Math.PI * u) * hop.height;
+      const progress = u * u * (3 - 2 * u);
+      t.mesh.position.lerpVectors(hop.from, hop.to, big ? progress : u * 0.62 + progress * 0.38);
+      t.mesh.position.y = 4 * u * (1 - u) * hop.height;
       // cammina guardando dove va (il salto verso la Caserma è un salto vero)
       t.character?.setBase(big ? 'jump' : 'walk', 0.12, true);
+      t.character?.update(playDt);
       const dx = hop.to.x - hop.from.x;
       const dz = hop.to.z - hop.from.z;
       if (dx * dx + dz * dz > 1e-4) t.mesh.rotation.y = turnTowards(t.mesh.rotation.y, Math.atan2(dx, dz), turnK);
       if (u >= 1) {
         t.queue.shift();
-        t.hopTime = 0;
+        t.hopTime = t.queue.length ? t.hopTime - dur : 0;
+        if (!t.queue.length) {
+          this.fx.land(hop.to);
+          t.character?.land();
+        }
         this.onHop?.();
       }
     }
@@ -565,8 +612,9 @@ export class Board3D {
     this.marker.visible = !!active && active.visible;
     if (active) {
       const top = (this.tokens[this.currentPlayer]?.character ? CHARACTER_HEIGHT * 1.7 + 0.15 : 0.75) * tokenScale(this.playerCount);
-      this.marker.position.set(active.position.x, active.position.y + top + Math.sin(this.clock.elapsedTime * 3) * 0.06, active.position.z);
-      this.marker.rotation.y += dt * 1.5;
+      const hover = still ? 0 : Math.sin(this.clock.elapsedTime * 3) * 0.045;
+      this.marker.position.set(active.position.x, active.position.y + top + hover, active.position.z);
+      if (!still) this.marker.rotation.y += dt * 1.5;
     }
     if (diceRolling) moving = true;
     if (moving !== this.busy) {
@@ -574,6 +622,8 @@ export class Board3D {
       this.onBusyChange(moving);
     }
     this.updateSky(dt);
+    this.coast.update(this.reduceMotion ? 0 : dt, this.night);
+    this.updateEdges(dt, still);
     // con "automatica", se il gioco va a scatti si scende di un gradino (una volta sola)
     if (this.qualityChoice === 'auto' && moving) {
       const lower = this.watch.tick(dt, this.level);
@@ -583,30 +633,40 @@ export class Board3D {
         this.applyQuality();
       }
     }
+    if (allStill && this.pendingDraw) {
+      this.city.draw(this.pendingDraw);
+      this.pendingDraw = null;
+    }
+    const drawing = this.city.updateDraws(playDt, still);
     this.city.update(dt, this.reduceMotion);
-    this.fx.update(dt);
+    if (still) this.fx.clear();
+    else this.fx.update(playDt);
     // Animazione elastica di apparizione per le nuove costruzioni
     for (let i = this.popAnims.length - 1; i >= 0; i--) {
       const a = this.popAnims[i];
-      a.t = Math.min(1, a.t + dt * 3.2);
-      const ease = a.t < 1 ? 1 + Math.sin(a.t * Math.PI) * 0.24 * (1 - a.t) - (1 - a.t) ** 3 : 1;
-      a.obj.scale.setScalar(Math.max(0.01, ease));
+      a.t = still ? 1 : Math.min(1, a.t + playDt * 2.45);
+      const u = 1 - a.t;
+      const rise = 1 - u ** 3 * Math.cos(a.t * 8);
+      const width = 1 - u ** 5;
+      a.obj.scale.set(width, Math.max(0.01, rise), width);
       if (a.t >= 1) {
         a.obj.scale.setScalar(1);
         this.popAnims.splice(i, 1);
       }
     }
-    this.rig.update(dt, this.cameraMode === 'overview' ? null : this.tokens[this.focusPlayer]?.mesh ?? null, this.reduceMotion);
+    const follow = this.cameraMode === 'follow' ? this.tokens[this.focusPlayer]?.mesh ?? null : null;
+    this.rig.update(moving ? Math.max(playDt, dt) : dt, follow, this.reduceMotion, diceRolling);
     this.renderer.render(this.scene, this.camera);
     this.placeTag();
     // tutto fermo da qualche secondo (pedine, dadi, camera, cielo, reazioni, particelle): ci si ferma
     const calm =
       !moving &&
       !this.skyMoving &&
+      !drawing &&
       !this.fx.active &&
       this.popAnims.length === 0 &&
       this.rig.settled &&
-      this.winner === null &&
+      (this.winner === null || still) &&
       this.dice.visibleUntil === 0 &&
       !this.tokens.some((t) => t.pendingReaction || t.character?.reacting);
     this.stillFor = calm ? this.stillFor + dt : 0;
@@ -634,7 +694,14 @@ export class Board3D {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
-    this.rig.resize(w, h);
+    const styles = getComputedStyle(this.container);
+    const gap = parseFloat(styles.getPropertyValue('--gap')) || 0;
+    const width = (name: string) => {
+      const el = this.container.closest('.game')?.querySelector<HTMLElement>(name);
+      return el && getComputedStyle(el).position === 'fixed' ? el.offsetWidth + gap : 0;
+    };
+    const desktop = window.matchMedia('(min-width: 901px)').matches;
+    this.rig.resize(w, h, desktop ? width('.players-list') : 0, desktop ? width('.side') : 0, desktop ? 76 : 0, desktop ? 0 : 68);
   }
 
   // ---------- gesti: tocco, trascinamento, pizzico, rotella ----------
@@ -676,6 +743,7 @@ export class Board3D {
       // un dito (o il mouse premuto): si gira intorno
       if (!this.dragged && Math.hypot(now.x - this.down.x, now.y - this.down.y) <= 6) return;
       this.dragged = true;
+      this.setHovered(null);
       this.rig.rotate(-(now.x - before.x) * 0.008);
     } else {
       // due dita: pizzico per avvicinarsi, rotazione per girare
@@ -794,7 +862,10 @@ export class Board3D {
     this.tag.style.visibility = off ? 'hidden' : '';
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
-    this.tag.style.transform = `translate(${((this.tagPoint.x + 1) / 2) * w}px, ${((1 - this.tagPoint.y) / 2) * h}px) translate(-50%, -100%)`;
+    const pad = this.tag.offsetWidth / 2 + 6;
+    const x = THREE.MathUtils.clamp((this.tagPoint.x + 1) * w / 2, pad, w - pad);
+    const y = Math.max(this.tag.offsetHeight + 8, (1 - this.tagPoint.y) * h / 2);
+    this.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
 
   private disposed = false;

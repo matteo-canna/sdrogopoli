@@ -167,78 +167,76 @@ export function spaceTexture(space: Space, renderer: THREE.WebGLRenderer): THREE
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   if (ctx) {
+    const property = space.type === 'property';
+    const suit = property ? board.groups.find(g => g.id === space.group)?.color ?? '#546379'
+      : space.type === 'card' ? (space.deck === 'sorte' ? '#de6838' : '#167aab')
+      : space.type === 'tax' || space.type === 'goToJail' ? '#ac3841' : '#165363';
     const grad = ctx.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#fcf8ee');
-    grad.addColorStop(0.55, '#f6efe0');
-    grad.addColorStop(1, '#eae0cb');
+    grad.addColorStop(0, '#fffdf0');
+    grad.addColorStop(1, '#edd9ae');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#92643b';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(15, 15, 482, 482, 26);
+    ctx.stroke();
 
-    // Grana lino/cartoncino di pregio
-    ctx.fillStyle = 'rgba(110, 96, 72, 0.04)';
-    for (let i = 0; i < 650; i++) {
-      const px = (i * 137) % size;
-      const py = (i * 97 + Math.floor(i / 5) * 23) % size;
-      ctx.fillRect(px, py, 3, 2);
-    }
-
-    // Doppia cornice editoriale con filetto oro antico
-    ctx.strokeStyle = '#6e6454';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, size - 8, size - 8);
-    ctx.strokeStyle = 'rgba(186, 146, 68, 0.55)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, size - 32, size - 32);
-
-    let top = 48;
-    if (space.type === 'property') {
-      const color = board.groups.find((g) => g.id === space.group)?.color ?? '#999999';
-      ctx.fillStyle = color;
-      ctx.fillRect(10, 10, size - 20, 118);
-      const sheen = ctx.createLinearGradient(0, 10, 0, 128);
-      sheen.addColorStop(0, 'rgba(255,255,255,0.28)');
-      sheen.addColorStop(0.5, 'rgba(255,255,255,0.03)');
-      sheen.addColorStop(1, 'rgba(0,0,0,0.18)');
+    if (property) {
+      ctx.fillStyle = suit;
+      ctx.fillRect(0, 0, size, 132);
+      const sheen = ctx.createLinearGradient(0, 0, 0, 132);
+      sheen.addColorStop(0, '#ffffff40');
+      sheen.addColorStop(0.35, '#ffffff00');
+      sheen.addColorStop(1, '#00000038');
       ctx.fillStyle = sheen;
-      ctx.fillRect(10, 10, size - 20, 118);
-      // Filetto oro sotto la fascia colore
-      ctx.fillStyle = '#d4a74a';
-      ctx.fillRect(10, 126, size - 20, 5);
-      ctx.fillStyle = '#25211b';
-      ctx.fillRect(10, 131, size - 20, 4);
-      top = 160;
+      ctx.fillRect(0, 0, size, 132);
+      ctx.fillStyle = '#d4a044';
+      ctx.fillRect(0, 132, size, 8);
+      ctx.fillStyle = '#fff2bf';
+      const count = board.spaces.filter(s => s.type === 'property' && s.group === space.group).length;
+      for (let i = 0; i < count; i++) {
+        ctx.save();
+        ctx.translate(256 + (i - (count - 1) / 2) * 47, 70);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-12, -12, 24, 24);
+        ctx.restore();
+      }
     } else {
-      drawVectorIcon(ctx, space.type, size / 2, 124, 70, space.type === 'card' ? space.deck : undefined);
-      top = 224;
-    }
-
-    ctx.fillStyle = '#181e1b';
-    ctx.font = '800 48px "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    const lines = wrapText(ctx, spaceName(space.id), size - 56).slice(0, 3);
-    for (const line of lines) {
-      ctx.fillText(line, size / 2, top);
-      top += 54;
+      ctx.fillStyle = suit + '22';
+      ctx.fillRect(18, 18, 476, 476);
+      drawVectorIcon(ctx, space.type, 256, 116, 100, space.type === 'card' ? space.deck : undefined);
     }
 
     let footer = '';
     if ('price' in space) footer = `${board.currency.symbol} ${space.price}`;
-    else if (space.type === 'tax') footer = `-${board.currency.symbol} ${space.amount}`;
+    else if (space.type === 'tax') footer = `−${board.currency.symbol} ${space.amount}`;
     else if (space.type === 'start') footer = `+${board.currency.symbol} ${space.salary}`;
 
+    const name = spaceName(space.id);
+    const start = property ? 146 : 206, end = footer ? 387 : 478;
+    let font = 61;
+    let lines: string[];
+    do {
+      ctx.font = `800 ${font}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      lines = wrapText(ctx, name, 440);
+      if (lines.length * font * 1.06 < end - start || font <= 28) break;
+      font -= 3;
+    } while (true);
+    ctx.fillStyle = '#112939';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const step = Math.min(font * 1.06, (end - start) / lines.length);
+    lines.forEach((line, i) => ctx.fillText(line, 256, (start + end) / 2 + (i - (lines.length - 1) / 2) * step, 442));
+
     if (footer) {
-      ctx.fillStyle = 'rgba(28, 36, 31, 0.08)';
+      ctx.fillStyle = space.type === 'tax' ? '#9a2533' : '#102f38';
       ctx.beginPath();
-      ctx.roundRect(size * 0.19, size - 88, size * 0.62, 56, 10);
+      ctx.roundRect(99, 388, 314, 84, 36);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(186, 146, 68, 0.45)';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.fillStyle = space.type === 'tax' ? '#b52620' : '#1b2620';
-      ctx.font = '700 40px "JetBrains Mono", ui-monospace, monospace';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(footer, size / 2, size - 59);
+      ctx.fillStyle = '#fff0bd';
+      ctx.font = '800 56px system-ui, sans-serif';
+      ctx.fillText(footer, 256, 430, 286);
     }
   }
   const tex = new THREE.CanvasTexture(c);

@@ -39,9 +39,26 @@ const CONFETTI_MATS = CONFETTI_COLORS.map(
 export class BurstFX {
   readonly group = new THREE.Group();
   private particles: Particle[] = [];
+  private impact = new THREE.Mesh(
+    new THREE.RingGeometry(0.91, 1, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffdc73, transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  private impactAge = 1;
+
+  land(point: THREE.Vector3): void {
+    this.impactAge = 0;
+    this.impact.position.copy(point).setY(0.014);
+    this.group.add(this.impact);
+    for (let i = 0; i < 7; i++) {
+      const angle = 2 * Math.PI * i / 7;
+      this.spawn(SPARK_GEO, GOLD_MAT, point, Math.cos(angle) * 0.92, 0.65 + Math.random() * 0.7,
+        Math.sin(angle) * 0.92, 0.27 + Math.random() * 0.15, 5, 0.58);
+    }
+  }
+
 
   get active(): boolean {
-    return this.particles.length > 0;
+    return this.impactAge < 1 || this.particles.length > 0;
   }
 
   private spawn(
@@ -134,6 +151,12 @@ export class BurstFX {
   }
 
   update(dt: number): void {
+    if (this.impactAge < 1) {
+      this.impactAge = Math.min(1, this.impactAge + dt / 0.34);
+      this.impact.scale.setScalar(0.18 + 0.33 * (1 - (1 - this.impactAge) ** 2));
+      this.impact.material.opacity = 1 - this.impactAge;
+      if (this.impactAge === 1) this.impact.removeFromParent();
+    }
     if (!this.particles.length) return;
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -161,6 +184,8 @@ export class BurstFX {
   }
 
   clear(): void {
+    this.impactAge = 1;
+    this.impact.removeFromParent();
     for (const p of this.particles) this.group.remove(p.mesh);
     this.particles.length = 0;
   }

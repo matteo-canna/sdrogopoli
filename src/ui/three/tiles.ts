@@ -1,108 +1,117 @@
-// Tabellone fisso di pregio: cornice artigianale in noce con filetti d'ottone, marciapiede in travertino,
-// centro città dipinto per il tabellone attivo e caselle con texture HD.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { board, currentBoard } from '../../data';
+import { boardTitle } from '../../i18n';
 import { centerTexture, spaceTexture } from './boardTextures';
 import { dioramaData } from './diorama';
 import { boardSide, spaceCenter, textRotation, TILE } from './layout';
-import { brushedBumpTex, woodTex } from './materials';
+import { woodTex } from './materials';
+import { Coast } from './coast';
 
-export function buildBoard(scene: THREE.Scene, renderer: THREE.WebGLRenderer): { tiles: THREE.Mesh[]; buildings: THREE.Group[] } {
+function engraving(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 2048;
+  c.height = 144;
+  const ctx = c.getContext('2d')!;
+  const gold = ctx.createLinearGradient(0, 0, 0, c.height);
+  gold.addColorStop(0, '#bd833e');
+  gold.addColorStop(0.42, '#fff0af');
+  gold.addColorStop(1, '#cd9340');
+  ctx.fillStyle = ctx.strokeStyle = gold;
+  ctx.lineWidth = 3;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 52px Georgia, serif';
+  ctx.fillText(boardTitle(currentBoard(), board).toUpperCase(), 1024, 74, 746);
+  for (let side = 0; side < 2; side++) {
+    ctx.save();
+    if (side) { ctx.translate(2048, 0); ctx.scale(-1, 1); }
+    for (const y of [16, 125]) ctx.fillRect(0, y, 1024, 3);
+    for (let x = 0; x <= 600; x += 20) ctx.fillRect(x, 18, 2, x % 100 ? 8 : 16);
+    ctx.fillRect(0, 70, 540, 3);
+    for (let x = 60; x <= 560; x += 100) {
+      ctx.beginPath();
+      const arrow = side ? -16 : 16;
+      ctx.moveTo(x + arrow, 58);
+      ctx.lineTo(x, 72);
+      ctx.lineTo(x + arrow, 86);
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    ctx.translate(605, 72);
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(0, -30);
+      ctx.lineTo(8, 0);
+      ctx.fill();
+      ctx.rotate(Math.PI / 2);
+    }
+    ctx.restore();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+export function buildBoard(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const tiles: THREE.Mesh[] = [];
   const buildings: THREE.Group[] = [];
   const g = boardSide();
-
-  // Panno verde smeraldo del tavolo sotto il tabellone: radica il diorama nello spazio
-  const tableFelt = new THREE.Mesh(
-    new THREE.CylinderGeometry(g * 1.45, g * 1.5, 0.2, 64),
-    new THREE.MeshStandardMaterial({ color: 0x153e2b, roughness: 0.94, metalness: 0.02 }),
-  );
-  tableFelt.position.y = -0.63;
-  tableFelt.receiveShadow = true;
-  scene.add(tableFelt);
-
-  // Zoccolo/cornice esterna in legno di noce lucidato
-  const walnutMat = new THREE.MeshStandardMaterial({
-    map: woodTex('walnut'),
-    roughness: 0.44,
-    metalness: 0.08,
+  const id = currentBoard();
+  const coast = new Coast(scene, g + 2.04, id);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffca65, metalness: 0.56, roughness: 0.29, emissive: 0x59320a });
+  const enamel = new THREE.MeshStandardMaterial({
+    color: id === 'alpi' ? 0x223555 : id === 'venti' ? 0x105469 : 0x103e42,
+    roughness: 0.42, metalness: 0.22,
   });
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(g + 2.15, 0.44, g + 2.15), walnutMat);
-  plinth.position.y = -0.32;
-  plinth.receiveShadow = true;
-  scene.add(plinth);
-
-  // Filetti in ottone spazzolato incassati sul bordo della cornice (effetto edizione da collezione)
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xd9ae52,
-    roughness: 0.24,
-    metalness: 0.9,
-    bumpMap: brushedBumpTex(),
-    bumpScale: 0.004,
-  });
-  const trimSpan = g + 1.88;
-  const trimHalf = trimSpan / 2;
-  const trimThickness = 0.045;
-  for (const s of [-1, 1]) {
-    const barZ = new THREE.Mesh(new THREE.BoxGeometry(trimSpan + trimThickness, 0.026, trimThickness), brassMat);
-    barZ.position.set(0, -0.095, s * trimHalf);
-    barZ.receiveShadow = true;
-    const barX = new THREE.Mesh(new THREE.BoxGeometry(trimThickness, 0.026, trimSpan - trimThickness), brassMat);
-    barX.position.set(s * trimHalf, -0.095, 0);
-    barX.receiveShadow = true;
-    scene.add(barZ, barX);
-  }
-  // Borchie d'ottone negli angoli della cornice
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.036, 0.22), brassMat);
-      cap.position.set(sx * trimHalf, -0.092, sz * trimHalf);
-      scene.add(cap);
-    }
+  const layer = (span: number, y: number, h: number, mat: THREE.Material) => {
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(span, h, span, 3, Math.min(0.09, h * 0.45)), mat);
+    mesh.position.y = y;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  };
+  layer(g + 2.04, -0.37, 0.35, new THREE.MeshStandardMaterial({ map: woodTex('walnut'), roughness: 0.42 }));
+  layer(g + 2.07, -0.37, 0.044, gold);
+  layer(g + 1.97, -0.202, 0.09, gold);
+  layer(g + 1.88, -0.123, 0.165, enamel);
+  layer(g + 0.09, -0.055, 0.036, gold);
+  layer(g + 0.03, -0.054, 0.04, new THREE.MeshStandardMaterial({ color: 0x142329 }));
+  const rail = new THREE.MeshBasicMaterial({ map: engraving(), transparent: true, depthWrite: false, toneMapped: false });
+  const strip = new THREE.PlaneGeometry(g - 0.32, 0.76).rotateX(-Math.PI / 2);
+  for (let i = 0; i < 4; i++) {
+    const band = new THREE.Mesh(strip, rail);
+    band.rotation.y = i * Math.PI / 2;
+    band.position.set(0, -0.036, g / 2 + 0.45).applyQuaternion(band.quaternion);
+    scene.add(band);
   }
 
-  // Marciapiede rialzato in travertino caldo sotto le caselle
-  const sidewalk = new THREE.Mesh(
-    new THREE.BoxGeometry(g + 1.48, 0.14, g + 1.48),
-    new THREE.MeshStandardMaterial({ color: 0xcbc3b3, roughness: 0.82, metalness: 0.04 }),
-  );
-  sidewalk.position.y = -0.11;
-  sidewalk.receiveShadow = true;
-  scene.add(sidewalk);
-
-  // Filetto interno in ottone che incornicia il cortile della città
-  const innerSpan = g - 2 + 0.08;
-  const innerHalf = innerSpan / 2;
-  for (const s of [-1, 1]) {
-    const iZ = new THREE.Mesh(new THREE.BoxGeometry(innerSpan + 0.03, 0.018, 0.03), brassMat);
-    iZ.position.set(0, -0.032, s * innerHalf);
-    const iX = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.018, innerSpan), brassMat);
-    iX.position.set(s * innerHalf, -0.032, 0);
-    scene.add(iZ, iX);
+  if (!dioramaData(id)) {
+    const center = new THREE.Mesh(
+      new THREE.PlaneGeometry(g - 2 + 0.04, g - 2 + 0.04),
+      new THREE.MeshStandardMaterial({ map: centerTexture(renderer, id), roughness: 0.86 }),
+    );
+    center.rotation.x = -Math.PI / 2;
+    center.position.y = -0.03;
+    center.receiveShadow = true;
+    scene.add(center);
   }
 
-  // Centro: il suolo del diorama dipinto in base al tabellone attivo (Città / Valle / Isola)
-  const center = new THREE.Mesh(
-    new THREE.PlaneGeometry(g - 2 + 0.04, g - 2 + 0.04),
-    new THREE.MeshStandardMaterial({ map: centerTexture(renderer, currentBoard()), roughness: 0.86, metalness: 0.02 }),
-  );
-  center.rotation.x = -Math.PI / 2;
-  center.position.y = -0.036;
-  center.receiveShadow = true;
-  // i tabelloni illustrati hanno il loro plastico in rilievo (diorama.ts): il piano piatto non serve
-  if (!dioramaData(currentBoard())) scene.add(center);
-
-  // Caselle: blocchetti in cartoncino avorio con bordo caldo e stampa HD
-  const geo = new THREE.BoxGeometry(TILE, 0.088, TILE);
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0xd4cab5, roughness: 0.72, metalness: 0.04 });
+  const geo = new RoundedBoxGeometry(TILE, 0.094, TILE, 2, 0.038);
+  geo.clearGroups();
+  geo.addGroup(0, geo.attributes.position.count / 3, 0);
+  geo.addGroup(geo.attributes.position.count / 3, geo.attributes.position.count / 6, 1);
+  geo.addGroup(geo.attributes.position.count / 2, geo.attributes.position.count / 2, 0);
   board.spaces.forEach((space, i) => {
     const tex = spaceTexture(space, renderer);
     tex.center.set(0.5, 0.5);
     tex.rotation = textRotation(i);
-    const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.68, metalness: 0.03, emissive: 0x000000 });
-    // ordine facce BoxGeometry: +x, -x, +y, -y, +z, -z
-    const tile = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
-    tile.position.copy(spaceCenter(i)).setY(-0.042);
+    const top = new THREE.MeshStandardMaterial({
+      map: tex, roughness: 0.57, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.08,
+    });
+    const tile = new THREE.Mesh(geo, [gold, top]);
+    tile.position.copy(spaceCenter(i)).setY(-0.044);
     tile.receiveShadow = true;
     tile.userData.spaceId = space.id;
     scene.add(tile);
@@ -113,5 +122,28 @@ export function buildBoard(scene: THREE.Scene, renderer: THREE.WebGLRenderer): {
     scene.add(group);
     buildings.push(group);
   });
-  return { tiles, buildings };
+  return { tiles, buildings, coast };
+}
+
+export function tileEdges(tiles: THREE.Mesh[]) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 9;
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(9, 9, 110, 110, 9);
+  ctx.stroke();
+  const map = new THREE.CanvasTexture(c);
+  const geo = new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2);
+  return tiles.map(tile => {
+    const edge = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      map, toneMapped: false, transparent: true, depthWrite: false, opacity: 0,
+    }));
+    edge.position.y = 0.055;
+    tile.add(edge);
+    return edge;
+  });
 }

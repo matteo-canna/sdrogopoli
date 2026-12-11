@@ -525,3 +525,95 @@ export function tintedRoof(hex: string): THREE.MeshStandardMaterial {
   }
   return mat;
 }
+
+export function villageLighting(data: DioramaData, ground: THREE.MeshStandardMaterial): void {
+  const size = 512;
+  const canvas = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    return c.getContext('2d')!;
+  };
+  const shade = canvas(), glow = canvas();
+  shade.fillStyle = '#fff';
+  shade.fillRect(0, 0, size, size);
+  glow.fillStyle = '#000';
+  glow.fillRect(0, 0, size, size);
+  glow.globalCompositeOperation = 'lighter';
+  function spot(ctx: CanvasRenderingContext2D, x: number, z: number, r: number, color: string) {
+    const cx = (x + HALF) * size / 9, cy = (z + HALF) * size / 9;
+    const radius = r * size / 9;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - radius, cy - radius, 2 * radius, 2 * radius);
+  }
+  for (const [x, z, s] of data.trees) spot(shade, x, z, s * 0.18, '#0000009e');
+  for (const [x, z, w, d] of data.houses) {
+    const r = Math.max(0.25, w, d);
+    spot(shade, x, z, r, '#000000bf');
+    spot(glow, x, z, r * 1.65, '#ff962e94');
+  }
+  ground.aoMap = new THREE.CanvasTexture(shade.canvas);
+  ground.aoMapIntensity = 0.82;
+  ground.emissiveMap = new THREE.CanvasTexture(glow.canvas);
+  ground.emissive.setHex(0xffaf54);
+  ground.emissiveIntensity = 0;
+}
+
+export function shoals(t: Terrain): THREE.DataTexture {
+  const n = t.n;
+  const distance = Float32Array.from(t.w, wet => wet ? n : 0);
+  for (const step of [1, -1]) {
+    for (let i = 0; i < distance.length; i++) {
+      const k = step > 0 ? i : distance.length - i - 1;
+      const x = k % n;
+      if (x > 0 && x < n - 1) distance[k] = Math.min(distance[k], distance[k - step] + 1);
+      const above = k - step * n;
+      if (above >= 0 && above < distance.length) distance[k] = Math.min(distance[k], distance[above] + 1);
+    }
+  }
+  const bytes = new Uint8Array(n * n * 4);
+  for (let k = 0; k < distance.length; k++) {
+    const d = distance[k];
+    const shelf = Math.exp(-d / 5);
+    const foam = Math.max(0, 1 - d / 2.4);
+    const offset = ((n - 1 - Math.floor(k / n)) * n + k % n) * 4;
+    bytes[offset] = 9 + 45 * shelf + 150 * foam;
+    bytes[offset + 1] = 99 + 140 * shelf;
+    bytes[offset + 2] = 176 + 79 * shelf;
+    bytes[offset + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(bytes, n, n);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function boatWake(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 80; i++) {
+      const u = i / 80;
+      const x = 241 - u * 230;
+      const z = 64 + side * (11 + u * 36 + Math.sin(i * 5.3) * 7);
+      ctx.strokeStyle = `rgba(203, 254, 255, ${(1 - u) * 0.56})`;
+      ctx.lineWidth = 2 + i % 4;
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      ctx.lineTo(x - 9, z + side * 2);
+      ctx.stroke();
+    }
+  }
+  const wake = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.59, 0.34).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }),
+  );
+  wake.position.set(-0.31, 0.036, 0);
+  wake.renderOrder = 3;
+  return wake;
+}
