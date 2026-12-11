@@ -403,22 +403,16 @@ function chooseAuctionAction(state: GameState, ctx: GameContext, me: number): Ac
   const k = knobsOf(player);
   const money = player.money;
   const completes = wouldComplete(state, ctx, me, a.spaceId);
+  const blocks = state.players.some((p) => p.id !== me && !p.bankrupt && wouldComplete(state, ctx, p.id, a.spaceId));
   let limit: number;
   if (player.bot?.level === 'difficile') {
     limit = Math.min(auctionValue(state, ctx, me, a.spaceId), money - (completes ? 20 : k.reserve / 2));
   } else {
-    const blocks = state.players.some((p) => p.id !== me && !p.bankrupt && wouldComplete(state, ctx, p.id, a.spaceId));
     const space = spaceOf(ctx, a.spaceId);
     const price = 'price' in space ? space.price : 0;
     const worth = price * (completes ? k.auction.completes : blocks ? k.auction.blocks : k.auction.base + (space.type !== 'property' ? k.stationBonus / 2 : 0));
     limit = Math.min(worth, money - (completes ? 20 : k.reserve / 2));
   }
-  const next = Math.max(MIN_BID, a.highestBid + 10);
-  const blocks = state.players.some((p) => p.id !== me && !p.bankrupt && wouldComplete(state, ctx, p.id, a.spaceId));
-  const space = spaceOf(ctx, a.spaceId);
-  const price = 'price' in space ? space.price : 0;
-  const worth = price * (completes ? k.auction.completes : blocks ? k.auction.blocks : k.auction.base + (space.type !== 'property' ? k.stationBonus / 2 : 0));
-  const limit = Math.min(worth, money - (completes ? 20 : k.reserve / 2));
   if (a.secret) {
     // asta segreta: offre una quota ragionata del proprio tetto (più alta se completa o blocca)
     const factor = completes ? 0.92 : blocks ? 0.85 : 0.72;
