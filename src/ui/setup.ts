@@ -19,6 +19,7 @@ import { loadSettings, openSettings } from './settings';
 import { backgroundHtml } from './setupBackground';
 import { audio } from './audio';
 import { clearTournament, loadTournament, tournamentStandings } from './tournament';
+import splashHeroArt from '../assets/images/splash_hero_diorama_1797003038653.jpg';
 import boardCittaArt from '../assets/images/board_citta_art_1797003041511.jpg';
 import boardValleArt from '../assets/images/board_valle_art_1797003041787.jpg';
 import boardIsolaArt from '../assets/images/board_isola_art_1797003042571.jpg';
@@ -343,10 +344,28 @@ export function renderSetup(
   app.innerHTML = `
     ${backgroundHtml(loadSettings().background)}
     <main class="setup" style="--groups-strip:${groupsStrip()}">
-      <header class="brand">
-        <div class="brand-strip" aria-hidden="true">${board.groups.map((g, i) => `<span style="--c:${g.color};--i:${i}"></span>`).join('')}</div>
-        <h1><span class="visually-hidden">Gioco Folle!</span>${titlePlate('Gioco Folle!')}</h1>
-        <p class="tagline">${t(DESKTOP ? 'setup.taglineDesktop' : 'setup.tagline', { min: MIN_PLAYERS, max: MAX_PLAYERS })}</p>
+      <header class="brand brand-hero">
+        <div class="brand-hero-media" aria-hidden="true">
+          <img class="brand-hero-art" src="${splashHeroArt}" alt="" decoding="async" fetchpriority="high">
+          <div class="brand-hero-scrim"></div>
+        </div>
+        <span class="brand-version" title="${escapeHtml(t('footer.version', { v: buildLabel() }))}">v${escapeHtml(buildLabel())}</span>
+        <div class="brand-hero-content">
+          <div class="brand-crest" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 39H42" stroke="#E8C36B" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M11 39V22L18 16L25 22V39" stroke="#FAF6EB" stroke-width="2" stroke-linejoin="round" fill="rgba(232,195,107,0.14)"/>
+              <path d="M23 39V14L31 8L39 14V39" stroke="#E8C36B" stroke-width="2.2" stroke-linejoin="round" fill="rgba(68,181,126,0.2)"/>
+              <rect x="28" y="16" width="6" height="5" rx="1" fill="#E8C36B"/>
+              <rect x="28" y="25" width="6" height="5" rx="1" fill="#FAF6EB" opacity="0.88"/>
+              <rect x="15" y="25" width="5" height="5" rx="1" fill="#FAF6EB" opacity="0.88"/>
+              <circle cx="31" cy="5.5" r="2" fill="#E8C36B"/>
+            </svg>
+          </div>
+          <div class="brand-strip" aria-hidden="true">${board.groups.map((g, i) => `<span style="--c:${g.color};--i:${i}"></span>`).join('')}</div>
+          <h1><span class="visually-hidden">Gioco Folle!</span>${titlePlate('Gioco Folle!')}</h1>
+          <p class="tagline">${t(DESKTOP ? 'setup.taglineDesktop' : 'setup.tagline', { min: MIN_PLAYERS, max: MAX_PLAYERS })}</p>
+        </div>
       </header>
       ${resume ? `<section class="card resume" aria-labelledby="resume-title">
         <h2 id="resume-title">${t('setup.resumeTitle')}</h2>

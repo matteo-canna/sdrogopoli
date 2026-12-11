@@ -1,79 +1,57 @@
-/* Token di stile, tema scuro, focus e movimento ridotto. */
-/* ---------- token di stile: colori, forme, ombre e caratteri usati in tutta l'interfaccia ---------- */
+/* Token di stile: estetica Grand Collector's Tabletop (smeraldo profondo, avorio caldo e ottone spazzolato). */
 :root {
-  --bg: #f5f0e3;
-  --bg-deep: #e8e0ca;
-  --board: #dde8d5;
-  --space: #fffdf7;
-  --ink: #1a211d;
-  --muted: #535f58;
-  --line: #a4afa6;
-  /* bordi dei campi: almeno 3:1 sullo sfondo (WCAG 1.4.11) */
-  --line-strong: #67756c;
-  --accent: #1f6b4a;
-  --accent-hover: #18553a;
-  --on-accent: #ffffff;
-  --accent-soft: #d4e9dc;
-  --danger: #b52620;
-  --on-danger: #ffffff;
-  --info: #1d64b3;
-  --on-info: #ffffff;
-  --gold: #c99228;
-  --gold-bright: #e6bd5c;
-  --panel: #ffffff;
+  --bg: #0c1712;
+  --bg-deep: #070e0b;
+  --board: #162920;
+  --space: #182b22;
+  --ink: #f7f2e6;
+  --muted: #b4c4ba;
+  --line: rgba(230, 190, 96, 0.28);
+  /* bordi dei campi ben leggibili (WCAG 1.4.11) */
+  --line-strong: rgba(230, 190, 96, 0.52);
+  --accent: #38b87c;
+  --accent-hover: #4ed091;
+  --on-accent: #071b11;
+  --accent-soft: rgba(56, 184, 124, 0.18);
+  --danger: #f0655d;
+  --on-danger: #1f0605;
+  --info: #70b7ff;
+  --on-info: #06213d;
+  --gold: #e6be60;
+  --gold-bright: #f5d887;
+  --panel: #112119;
   --radius-s: 6px;
   --radius: 10px;
-  --radius-l: 14px;
-  --shadow-s: 0 1px 2px rgba(20, 28, 23, 0.08), 0 2px 6px rgba(20, 28, 23, 0.05);
-  --shadow: 0 4px 12px rgba(20, 28, 23, 0.1), 0 14px 32px rgba(20, 28, 23, 0.08);
-  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--info);
+  --radius-l: 16px;
+  --shadow-s: 0 2px 8px rgba(0, 0, 0, 0.36);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.46), 0 22px 54px rgba(0, 0, 0, 0.34);
+  --focus: 0 0 0 3px #0c1712, 0 0 0 5px #f5d887;
   --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-title: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
   font-family: var(--font);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111714;
-    --bg-deep: #0b0f0d;
-    --board: #1d2c25;
-    --space: #252b27;
-    --ink: #f1efe8;
-    --muted: #a6b2ab;
-    --line: #445049;
-    --line-strong: #76847c;
-    --accent: #56c28e;
-    --accent-hover: #6dd4a2;
-    /* testo scuro sul verde chiaro: contrasto WCAG AA garantito */
-    --on-accent: #092216;
-    --accent-soft: #1f3b2c;
-    --danger: #ff6e62;
-    --on-danger: #290705;
-    --info: #70b7ff;
-    --on-info: #06213d;
-    --gold: #e6bc53;
-    --gold-bright: #f4d378;
-    --panel: #1b221e;
-    --shadow-s: 0 2px 6px rgba(0, 0, 0, 0.42);
-    --shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 16px 36px rgba(0, 0, 0, 0.32);
-  }
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100vh;
   background: var(--bg);
-  background-image: radial-gradient(ellipse at 50% -18%, var(--panel) 0%, transparent 58%), linear-gradient(180deg, transparent 58%, var(--bg-deep));
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(44, 114, 78, 0.36) 0%, transparent 65%),
+    linear-gradient(180deg, #0e1c15 0%, #070e0b 100%);
   background-attachment: fixed;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+select, input, textarea { color: var(--ink); }
+select option { background: #112119; color: #f7f2e6; }
 /* anello di focus ben visibile per chi usa la tastiera */
 :where(button, input, select, summary, a, [tabindex]):focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--radius-s); }
-.space:focus-visible { box-shadow: inset 0 0 0 3px var(--info); }
+.space:focus-visible { box-shadow: inset 0 0 0 3px var(--gold-bright); }
 /* movimento ridotto: dal dispositivo, salvo scelta diversa nelle impostazioni del gioco */
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="pieno"]) *, :root:not([data-motion="pieno"]) *::before, :root:not([data-motion="pieno"]) *::after { transition: none !important; animation: none !important; }

@@ -3,8 +3,8 @@
 import { loadingTips } from './intro';
 import { t } from '../i18n';
 
-// Tempo minimo, così la schermata non lampeggia, e massimo, così non resta mai bloccata.
-const MIN_MS = 900;
+// Tempo minimo, così la schermata si apprezza senza lampeggiare, e massimo, così non resta mai bloccata.
+const MIN_MS = 1450;
 const MAX_MS = 12000;
 
 export interface LoadingTask {

@@ -1,251 +1,261 @@
-/* Partita in stile gioco da tavolo classico, coerente con la schermata iniziale:
-   la partita si gioca sul panno verde, il tabellone ha la cornice d'inchiostro e le caselle di cartoncino,
-   i pannelli sono atti di proprietà e i pulsanti sono tasti in rilievo.
-   Si muove solo con transform e opacity; con il movimento ridotto (base.css) tutto resta fermo. */
+/* Partita in stile Grand Collector's Edition:
+   pannelli HUD smeraldo-ossidiana con filetti in ottone spazzolato, cifre dorate tabellari,
+   dock fluttuante nitido (zero backdrop-filter) e tabellone 2D in cartoncino chiaro con cornice in noce e ottone. */
 
-/* ---------- colori del tavolo (i colori di base sono in fun.css) ---------- */
 :root {
-  --tbl-felt: radial-gradient(circle at 30% 20%, rgba(255, 250, 232, 0.045) 0 1px, transparent 1.5px) 0 0 / 5px 5px,
-    radial-gradient(ellipse 86% 74% at 50% 28%, #286e4a 0%, #194d34 52%, #0c2c1d 100%);
-  --tbl-paper: #fcf8ec;
-  --tbl-paper-2: #f3ebd6;
-  --tbl-ink: #1a211d;
-  --tbl-brass: #d4a64a;
+  --tbl-felt: radial-gradient(circle at 30% 20%, rgba(232, 195, 107, 0.045) 0 1px, transparent 1.5px) 0 0 / 6px 6px,
+    radial-gradient(ellipse 86% 74% at 50% 28%, #1e563b 0%, #113524 52%, #071910 100%);
+  --tbl-hud: #102018;
+  --tbl-hud-2: #172c21;
+  --tbl-tile: #fbf6e8;
+  --tbl-tile-2: #efe6cf;
+  --tbl-tile-ink: #1a211d;
+  --tbl-ink: #070e0a;
+  --tbl-brass: #e0b654;
+  --tbl-brass-soft: rgba(224, 182, 84, 0.34);
   --tbl-centre: #dae8d3;
-  --tbl-key: 0 2px 0 rgba(18, 26, 21, 0.85), 0 6px 14px rgba(0, 0, 0, 0.16);
-  --tbl-key-down: 0 1px 0 rgba(18, 26, 21, 0.9);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --tbl-felt: radial-gradient(circle at 30% 20%, rgba(255, 250, 232, 0.035) 0 1px, transparent 1.5px) 0 0 / 5px 5px,
-      radial-gradient(ellipse 86% 74% at 50% 28%, #18422d 0%, #0e2c1f 52%, #06150e 100%);
-    --tbl-paper: #232722;
-    --tbl-paper-2: #1c201c;
-    --tbl-ink: #090c0a;
-    --tbl-brass: #d8af58;
-    --tbl-centre: #17271f;
-  }
+  --tbl-key: 0 3px 0 rgba(4, 10, 7, 0.92), 0 8px 18px rgba(0, 0, 0, 0.35);
+  --tbl-key-down: 0 1px 0 rgba(4, 10, 7, 0.95);
 }
 
-/* ---------- il panno verde sotto la partita ---------- */
-body:has(.game) { background: #174931; background-image: var(--tbl-felt); background-attachment: fixed; }
-@media (prefers-color-scheme: dark) { body:has(.game) { background-color: #091d14; } }
+/* ---------- panno verde smeraldo sotto la partita ---------- */
+body:has(.game) { background: #0c2619; background-image: var(--tbl-felt); background-attachment: fixed; }
 
-/* ---------- tabellone 2D: cornice in noce e ottone, caselle di cartoncino pregiato ---------- */
+/* ---------- tabellone 2D: cornice in noce e ottone, caselle di cartoncino avorio nitide ---------- */
 .game .board {
-  background: var(--tbl-ink); border: 4px solid #3c2618; border-radius: 12px; gap: 2px;
-  box-shadow: 0 0 0 2px var(--tbl-brass), 0 0 0 5px #2a190f, 0 26px 56px rgba(0, 0, 0, 0.48);
+  background: #1c1510; border: 5px solid #3c2618; border-radius: 12px; gap: 2px;
+  box-shadow: 0 0 0 2px var(--tbl-brass), 0 0 0 6px #24150c, 0 28px 60px rgba(0, 0, 0, 0.58);
 }
 .game2d .board { width: calc(min(100cqw, 100cqh) - 18px); height: calc(min(100cqw, 100cqh) - 18px); }
-.game .space { background: var(--tbl-paper); color: var(--ink); }
-.game .space .name { font-weight: 700; letter-spacing: 0.005em; }
-.game .space .price { font-family: var(--font-mono); font-weight: 700; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ink) 72%, transparent); }
+.game .space { background: var(--tbl-tile); color: var(--tbl-tile-ink); }
+.game .space .name { font-weight: 700; letter-spacing: 0.005em; color: var(--tbl-tile-ink); }
+.game .space .price { font-family: var(--font-mono); font-weight: 700; font-variant-numeric: tabular-nums; color: #47524b; }
 .game .band { border-radius: 0; margin: -2px -2px 3px; width: calc(100% + 4px); height: 21%; box-shadow: 0 1.5px 0 rgba(20, 26, 22, 0.72); }
-.game .space.owned { background: color-mix(in srgb, var(--own) 16%, var(--tbl-paper)); }
-.game .space:hover { filter: none; background: color-mix(in srgb, var(--tbl-brass) 22%, var(--tbl-paper)); }
-.game .space.owned:hover { background: color-mix(in srgb, var(--own) 28%, var(--tbl-paper)); }
+.game .space.owned { background: color-mix(in srgb, var(--own) 18%, var(--tbl-tile)); }
+.game .space:hover { filter: none; background: color-mix(in srgb, var(--tbl-brass) 24%, var(--tbl-tile)); }
+.game .space.owned:hover { background: color-mix(in srgb, var(--own) 30%, var(--tbl-tile)); }
 .game .space.selected { outline: 3px solid var(--tbl-brass); outline-offset: -3px; z-index: 2; }
-/* angoli: grandi, colorati, come sul tabellone della schermata iniziale */
-.game .space.corner { font-family: var(--font-title); font-weight: 900; text-transform: uppercase; font-size: clamp(5.5px, 0.7vw, 9.5px); letter-spacing: 0.02em; }
+.game .space.corner { font-family: var(--font-title); font-weight: 900; text-transform: uppercase; font-size: clamp(5.5px, 0.7vw, 9.5px); letter-spacing: 0.02em; color: var(--tbl-tile-ink); }
 .game .space.corner .icon { font-size: 2.3em; margin-bottom: 2px; }
-.game .space.t-start { background: var(--game-gold); color: #1d1d1b; }
-.game .space.t-jail { background: color-mix(in srgb, var(--game-coral) 70%, var(--tbl-paper)); color: #1d1d1b; }
-.game .space.t-free { background: color-mix(in srgb, var(--game-teal) 30%, var(--tbl-paper)); }
-.game .space.t-goToJail { background: color-mix(in srgb, var(--game-blue) 28%, var(--tbl-paper)); }
+.game .space.t-start { background: #ebd07f; color: #1a211d; }
+.game .space.t-jail { background: #e9b29a; color: #1a211d; }
+.game .space.t-free { background: #cfe6e2; color: #1a211d; }
+.game .space.t-goToJail { background: #cfdcf2; color: #1a211d; }
 .game .space.t-card .icon, .game .space.t-tax .icon { font-size: 1.7em; }
-.game .space.t-card { background: color-mix(in srgb, var(--game-lilac) 14%, var(--tbl-paper)); }
-.game .space.t-tax { background: var(--tbl-paper-2); }
-@media (prefers-color-scheme: dark) { .game .space.t-jail, .game .space.t-start { color: #1d1d1b; } .game .space.t-jail { background: #d98a70; } }
-/* centro: il prato del tabellone con il titolo sulla targa */
+.game .space.t-card { background: #f2eaf9; color: #1a211d; }
+.game .space.t-tax { background: var(--tbl-tile-2); color: #1a211d; }
+
+/* centro del tabellone 2D */
 .game .center {
   background:
-    repeating-linear-gradient(45deg, rgba(31, 36, 33, 0.03) 0 2px, transparent 2px 14px),
-    repeating-linear-gradient(-45deg, rgba(31, 36, 33, 0.03) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(45deg, rgba(20, 36, 26, 0.035) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(-45deg, rgba(20, 36, 26, 0.035) 0 2px, transparent 2px 14px),
     var(--tbl-centre);
+  color: var(--tbl-tile-ink);
 }
 .game .center .title {
-  display: inline-block; margin: 4px 0 6px; padding: 0.12em 0.55em; border-radius: 12px;
-  font-size: 2.1em; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; text-shadow: none;
-  background: var(--game-crimson); border: 3px solid var(--tbl-ink);
-  box-shadow: inset 0 0 0 3px var(--game-crimson), inset 0 0 0 6px var(--game-gold), 0 8px 18px rgba(0, 0, 0, 0.3);
-  transform: rotate(-3deg);
+  display: inline-block; margin: 4px 0 6px; padding: 0.14em 0.6em; border-radius: 10px;
+  font-family: var(--font-title); font-size: 2.05em; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: #fff8e3; text-shadow: none;
+  background: linear-gradient(180deg, #1b3d2b 0%, #0f2419 100%); border: 2px solid var(--tbl-brass);
+  box-shadow: inset 0 0 0 3px #142f21, 0 8px 18px rgba(0, 0, 0, 0.28);
 }
 .game .table-log li {
-  background: var(--tbl-paper); border: 1.5px solid color-mix(in srgb, var(--tbl-ink) 25%, transparent);
-  border-radius: 8px; box-shadow: 0 2px 0 color-mix(in srgb, var(--tbl-ink) 18%, transparent);
+  background: var(--tbl-tile); color: var(--tbl-tile-ink); border: 1.5px solid rgba(26, 33, 29, 0.28);
+  border-radius: 8px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
-.game .table-log li:first-child { border-color: var(--tbl-ink); box-shadow: var(--tbl-key); }
-.game .table-turn { background: var(--tbl-paper); padding: 4px 14px 4px 6px; border-radius: 999px; border: 2px solid var(--tbl-ink); box-shadow: var(--tbl-key); }
+.game .table-log li:first-child { border-color: #1c3a2a; font-weight: 600; }
+.game .table-turn { background: var(--tbl-hud); color: #faf4e6; padding: 5px 14px 5px 8px; border-radius: 999px; border: 1.5px solid var(--tbl-brass); box-shadow: var(--tbl-key); }
 
-/* pedine: dischetti come gettoni, con un po' di volume */
+/* pedine 2D */
 .game .pawn {
   border: 2px solid #fff; background-image: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), transparent 55%);
-  box-shadow: 0 0 0 1.5px var(--tbl-ink), 0 3px 0 var(--tbl-ink), 0 4px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1.5px #111, 0 3px 0 #111, 0 4px 6px rgba(0, 0, 0, 0.35);
 }
-.game .pawn.now { box-shadow: 0 0 0 1.5px var(--tbl-ink), 0 0 0 4px var(--game-gold), 0 4px 0 var(--tbl-ink), 0 6px 8px rgba(0, 0, 0, 0.4); }
+.game .pawn.now { box-shadow: 0 0 0 1.5px #111, 0 0 0 4px var(--tbl-brass), 0 4px 0 #111, 0 6px 10px rgba(0, 0, 0, 0.45); }
 @keyframes pawn-now { 50% { transform: translateY(-4px) scale(1.06); } }
-.game .owner { border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--tbl-ink); }
+.game .owner { border: 1.5px solid #fff; box-shadow: 0 0 0 1px #111; }
 
-/* barra degli strumenti sopra il tabellone (dock in ottone e avorio, zero backdrop-filter) */
+/* ---------- dock degli strumenti sopra la scena 3D (smeraldo-ossidiana + ottone, zero backdrop-filter) ---------- */
 .game .view-buttons.overlay {
-  background: color-mix(in srgb, var(--tbl-paper) 96%, transparent);
-  border: 1.5px solid color-mix(in srgb, var(--tbl-ink) 72%, var(--tbl-brass));
+  background: rgba(14, 28, 21, 0.96);
+  color: #f7f1e3;
+  border: 1.5px solid var(--tbl-brass-soft);
   border-radius: 12px;
-  box-shadow: 0 0 0 1px rgba(212, 166, 74, 0.38), 0 10px 26px rgba(0, 0, 0, 0.34);
-  padding: 4px 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 214, 0.12), 0 14px 32px rgba(0, 0, 0, 0.5);
+  padding: 5px 7px;
   flex-wrap: nowrap;
   max-width: calc(100% - 20px);
   overflow-x: auto;
   scrollbar-width: none;
 }
-.game .view-buttons.overlay button { border-radius: 8px; white-space: nowrap; font-weight: 700; }
-.game .view-buttons.overlay button:hover { background: color-mix(in srgb, var(--tbl-brass) 28%, transparent); }
-.game3d .stage { border: 2px solid #2c1b10; box-shadow: 0 0 0 2px var(--tbl-brass), 0 24px 54px rgba(0, 0, 0, 0.48); }
+.game .view-buttons.overlay button { border-radius: 8px; white-space: nowrap; font-weight: 700; color: #f7f1e3; }
+.game .view-buttons.overlay button:hover { background: rgba(224, 182, 84, 0.22); color: #fffdf5; }
+.game3d .stage { border: 2px solid #1e130c; box-shadow: 0 0 0 1.5px var(--tbl-brass-soft), 0 24px 54px rgba(0, 0, 0, 0.54); }
 @media (max-width: 1600px) { .game3d .view-buttons.overlay .lbl { display: none; } .game3d .view-buttons.overlay button { min-width: 44px; font-size: 1.05rem; } }
 @media (max-width: 1100px) { .game .view-buttons.overlay .lbl { display: none; } .game .view-buttons.overlay button { min-width: 44px; font-size: 1.05rem; } }
 
-/* ---------- dadi veri: cubetti avorio con i puntini ---------- */
+/* ---------- dadi in interfaccia: avorio lucido ---------- */
 .dice { display: inline-flex; gap: 0.18em; vertical-align: middle; }
 .die {
   --s: 1.05em; width: var(--s); height: var(--s); display: inline-grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  padding: calc(var(--s) * 0.13); border-radius: calc(var(--s) * 0.2); background: linear-gradient(145deg, #fffdf8 0%, #ede4cf 100%);
-  border: max(1.5px, calc(var(--s) * 0.045)) solid var(--tbl-ink); box-shadow: 0 calc(var(--s) * 0.07) 0 var(--tbl-ink);
+  padding: calc(var(--s) * 0.13); border-radius: calc(var(--s) * 0.2); background: linear-gradient(145deg, #fffdf8 0%, #e9dec5 100%);
+  border: max(1.5px, calc(var(--s) * 0.045)) solid #1c1a16; box-shadow: 0 calc(var(--s) * 0.07) 0 #090b0a;
 }
-.pip { width: 76%; height: 76%; place-self: center; border-radius: 50%; background: var(--tbl-ink); }
-.die[data-v="1"] .pip, .die[data-v="5"] .p5 { background: var(--game-crimson); }
+.pip { width: 76%; height: 76%; place-self: center; border-radius: 50%; background: #191716; }
+.die[data-v="1"] .pip, .die[data-v="5"] .p5 { background: #b91c1c; }
 .p1 { grid-area: 1 / 1; } .p3 { grid-area: 1 / 3; } .p4 { grid-area: 2 / 1; } .p5 { grid-area: 2 / 2; }
 .p6 { grid-area: 2 / 3; } .p7 { grid-area: 3 / 1; } .p9 { grid-area: 3 / 3; }
 .hud .dice, .action-bar .dice { font-size: 1.7em; }
 .center-dice .dice { font-size: 3.2em; }
-@media (prefers-color-scheme: dark) { .die { background: linear-gradient(145deg, #fbf8ef 0%, #ddd6c4 100%); border-color: #000; } }
 
-/* ---------- pannello laterale: atti di proprietà di pregio ---------- */
+/* ---------- pannello HUD laterale: consolle smeraldo-ossidiana con filetti d'oro ---------- */
 .game .hud {
-  background: var(--tbl-paper); border: 1.5px solid color-mix(in srgb, var(--tbl-ink) 78%, transparent); border-radius: 14px; color: var(--ink);
-  box-shadow: inset 0 0 0 3px var(--tbl-paper), inset 0 0 0 4px color-mix(in srgb, var(--tbl-brass) 35%, transparent), var(--deed-shadow);
+  background: linear-gradient(180deg, #13251c 0%, #0d1b14 100%);
+  border: 1.5px solid var(--tbl-brass-soft);
+  border-radius: 16px;
+  color: #f7f2e6;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 214, 0.12), 0 18px 42px rgba(0, 0, 0, 0.48);
 }
-/* testata dell'atto: il colore di chi gioca */
 .game .hud .turn, .game .action-bar .turn {
-  background: color-mix(in srgb, var(--c, var(--accent)) 18%, var(--tbl-paper)); color: var(--ink);
-  border: 1.5px solid color-mix(in srgb, var(--tbl-ink) 75%, transparent); border-top: 6px solid var(--c, var(--accent)); border-radius: 10px;
-  box-shadow: var(--tbl-key); padding: 8px 12px;
+  background: color-mix(in srgb, var(--c, var(--accent)) 18%, #162920);
+  color: #faf4e6;
+  border: 1.5px solid var(--tbl-brass-soft);
+  border-top: 5px solid var(--c, var(--tbl-brass));
+  border-radius: 12px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34);
+  padding: 9px 12px;
 }
 .game .action-bar .turn { padding: 6px 10px; }
-.game .roll-total { background: var(--tbl-paper); border: 1.5px solid var(--tbl-ink); font-size: 1.02em; }
-.game .turn .token { box-shadow: 0 0 0 1.5px var(--tbl-ink); }
+.game .roll-total { background: #0c1712; color: var(--tbl-brass); border: 1.5px solid var(--tbl-brass-soft); font-size: 1.05em; }
+.game .turn .token { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
 .game .news, .game .offer, .game .trade-editor, .game .summary, .game .details {
-  background: var(--panel); border: 1px solid color-mix(in srgb, var(--tbl-ink) 22%, transparent); border-radius: 10px;
+  background: var(--tbl-hud-2); color: #f4efe3; border: 1px solid var(--tbl-brass-soft); border-radius: 10px;
 }
-.game .news { border-left: 4px solid var(--game-teal); }
+.game .news { border-left: 4px solid #38b87c; }
 .game .offer { border-left: 4px solid var(--tbl-brass); }
-.game .news h4 { color: #0d6363; }
-@media (prefers-color-scheme: dark) { .game .news h4 { color: #6fd1b0; } }
+.game .news h4 { color: #7be0b1; }
 
-/* ---------- pulsanti: tasti tattili da tavolo ---------- */
+/* ---------- pulsanti HUD: tasti tattili da gioco professionale ---------- */
 .game .actions button, .game .summary-actions button, .game .hud > button, .game .slots-box button, .game .drawer-btn, .game .drawer-close {
-  background: var(--tbl-paper); color: var(--ink); border: 1.5px solid color-mix(in srgb, var(--tbl-ink) 80%, transparent); border-radius: 10px; font-weight: 700;
+  background: #1a3025; color: #f7f2e6; border: 1.5px solid var(--tbl-brass-soft); border-radius: 10px; font-weight: 700;
   box-shadow: var(--tbl-key); transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s, background-color 0.15s;
 }
 .game .actions button:not(:disabled):hover, .game .summary-actions button:hover, .game .drawer-btn:hover {
-  background: color-mix(in srgb, var(--tbl-brass) 22%, var(--tbl-paper)); transform: translateY(-1.5px); box-shadow: 0 4px 0 rgba(18, 26, 21, 0.85), 0 8px 16px rgba(0, 0, 0, 0.18);
+  background: #233f31; border-color: var(--tbl-brass); transform: translateY(-1.5px);
+  box-shadow: 0 5px 0 rgba(4, 10, 7, 0.92), 0 10px 20px rgba(0, 0, 0, 0.4);
 }
 .game .actions button:not(:disabled):active, .game .summary-actions button:active, .game .drawer-btn:active { transform: translateY(1.5px); box-shadow: var(--tbl-key-down); }
 .game .actions button.primary {
-  position: relative; overflow: hidden; color: #fff; border-color: #133826; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
-  background: linear-gradient(180deg, #2d875c 0%, #1f6b4a 58%, #18553a 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.22), var(--tbl-key); letter-spacing: 0.02em;
+  position: relative; overflow: hidden; color: #081c12; border-color: #f6dc8d; text-shadow: none; font-weight: 800;
+  background: linear-gradient(180deg, #f5d882 0%, #dba63d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), inset 0 -3px 0 rgba(112, 74, 10, 0.45), var(--tbl-key);
+  letter-spacing: 0.02em;
 }
 .game .actions button.primary:not(:disabled):hover {
-  background: linear-gradient(180deg, #359768 0%, #247a54 58%, #1c6244 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 4px 0 rgba(14, 34, 24, 0.9), 0 10px 20px rgba(0, 0, 0, 0.24);
+  background: linear-gradient(180deg, #fae297 0%, #e5b249 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), inset 0 -3px 0 rgba(112, 74, 10, 0.45), 0 5px 0 rgba(4, 10, 7, 0.95), 0 12px 24px rgba(0, 0, 0, 0.44);
 }
 .game .actions button.primary::after {
   content: ''; position: absolute; top: 0; bottom: 0; width: 35%; left: -50%; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent); animation: shine 4.5s ease-in-out infinite 1.2s;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.36), transparent); animation: shine 4.5s ease-in-out infinite 1.2s;
 }
-.game .actions button.danger { background: linear-gradient(180deg, #cf4048 0%, var(--game-crimson) 62%); color: #fff; border-color: #541418; }
-.game .actions button[data-action=roll] { font-family: var(--font-title); font-size: 1.18rem; letter-spacing: 0.02em; }
+.game .actions button.danger { background: linear-gradient(180deg, #e04d55 0%, #b82933 62%); color: #fff; border-color: #f4979c; }
+.game .actions button[data-action=roll] { font-family: var(--font-title); font-size: 1.2rem; letter-spacing: 0.02em; }
 .game .actions button[data-action=roll]::before { content: '🎲 '; }
-@media (prefers-color-scheme: dark) {
-  .game .actions button.primary { color: #fff; }
-}
 
-/* ---------- giocatori: schede nitide con testata colorata e cifre allineate ---------- */
+/* ---------- schede giocatori: smeraldo scuro con cassa in oro monospace ---------- */
 .game .player {
-  background: var(--tbl-paper); border: 1.5px solid color-mix(in srgb, var(--tbl-ink) 72%, transparent); border-radius: 12px; padding: 13px 12px 10px;
-  box-shadow: 0 2px 0 rgba(18, 26, 21, 0.8), 0 8px 18px rgba(0, 0, 0, 0.22); transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s;
+  background: linear-gradient(180deg, #13251c 0%, #0e1c15 100%);
+  color: #f7f2e6;
+  border: 1.5px solid rgba(224, 182, 84, 0.24);
+  border-radius: 14px; padding: 13px 12px 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s, border-color 0.2s;
 }
-.game .player::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 6px; border-bottom: 1.5px solid color-mix(in srgb, var(--tbl-ink) 55%, transparent); }
+.game .player::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 5px; border-bottom: 1px solid rgba(0, 0, 0, 0.45); }
 .game .player.active {
   border-color: var(--tbl-brass); transform: translateY(-2px);
-  background: color-mix(in srgb, var(--c, var(--accent)) 9%, var(--tbl-paper));
-  box-shadow: 0 0 0 2px var(--tbl-brass), 0 4px 0 rgba(18, 26, 21, 0.85), 0 14px 28px rgba(0, 0, 0, 0.32);
+  background: color-mix(in srgb, var(--c, var(--accent)) 14%, #152b20);
+  box-shadow: 0 0 0 1.5px var(--tbl-brass), 0 12px 28px rgba(0, 0, 0, 0.48);
 }
-.game .player .badge { background: var(--tbl-brass); color: #1a1812; border: 1px solid rgba(26, 24, 18, 0.55); }
-.game .money { font-family: var(--font-mono); font-size: 1.12em; font-weight: 700; }
-.game .chip { border-radius: 5px; border: 1px solid color-mix(in srgb, var(--tbl-ink) 55%, transparent); border-left: 5px solid var(--g, var(--line)); font-weight: 700; background: var(--panel); }
-.game .chip:hover { background: color-mix(in srgb, var(--g, var(--line)) 22%, var(--panel)); }
-.game .side > .saved, .game .side > .link, .game .side .report-link, .game .slots-box > summary { color: #e9f3ec; }
-.game .slots-box > summary { background: rgba(0, 0, 0, 0.18); border-radius: 10px; padding: 6px 10px; }
-.game .side > .link:hover { color: #fff; }
+.game .player .badge { background: var(--tbl-brass); color: #0a140f; border: none; font-weight: 800; }
+.game .money { font-family: var(--font-mono); font-size: 1.12em; font-weight: 700; color: #f5d887; }
+.game .money.negative { color: #ff7a72; }
+.game .chip {
+  border-radius: 5px; color: #f4efe3;
+  border: 1px solid rgba(224, 182, 84, 0.22);
+  border-left: 5px solid var(--g, var(--line));
+  font-weight: 700;
+  background: color-mix(in srgb, var(--g, #2a4738) 18%, #16281f);
+}
+.game .chip:hover { background: color-mix(in srgb, var(--g, #2a4738) 34%, #16281f); }
+.game .side > .saved, .game .side > .link, .game .side .report-link, .game .slots-box > summary { color: #dce8e0; }
+.game .slots-box > summary { background: rgba(8, 18, 13, 0.72); border: 1px solid var(--tbl-brass-soft); border-radius: 10px; padding: 6px 10px; }
+.game .side > .link:hover { color: var(--tbl-brass); }
 .game .hud .hint, .game .hud .log-box { color: var(--muted); }
 
-/* ---------- carta della casella: un atto di proprietà vero ---------- */
+/* ---------- carta della casella: atto di proprietà elegante ---------- */
 .game .space-card {
-  background: var(--tbl-paper); border: 2px solid var(--tbl-ink); border-radius: 12px; padding: 0 0 8px;
-  box-shadow: inset 0 0 0 4px var(--tbl-paper), inset 0 0 0 5px color-mix(in srgb, var(--tbl-ink) 18%, transparent), 0 20px 40px rgba(0, 0, 0, 0.4);
-  animation: deed-in 0.35s var(--bounce);
+  background: linear-gradient(180deg, #14271d 0%, #0e1c15 100%);
+  color: #f7f2e6;
+  border: 2px solid var(--tbl-brass); border-radius: 14px; padding: 0 0 8px;
+  box-shadow: inset 0 0 0 4px rgba(10, 20, 15, 0.6), 0 24px 52px rgba(0, 0, 0, 0.62);
+  animation: deed-in 0.32s var(--bounce);
 }
-@keyframes deed-in { from { opacity: 0; transform: translate(-50%, 30px) rotate(-3deg) scale(0.92); } }
-.game .space-card .details { border: none; background: transparent; }
-.game .space-card .details h3 { justify-content: center; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; font-size: 1.05em; padding: 8px 40px; margin: 0 -14px 8px; border-bottom: 2px solid var(--tbl-ink); }
-.game .space-card .details h3 .dot { width: 14px; height: 14px; border: 1.5px solid var(--tbl-ink); }
-.game .space-card .rents tr.now td { background: color-mix(in srgb, var(--game-gold) 35%, transparent); }
+@keyframes deed-in { from { opacity: 0; transform: translate(-50%, 24px) scale(0.94); } }
+.game .space-card .details { border: none; background: transparent; color: #f7f2e6; }
+.game .space-card .details h3 {
+  justify-content: center; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-title);
+  font-size: 1.08em; padding: 10px 40px; margin: 0 -14px 8px; border-bottom: 1.5px solid var(--tbl-brass-soft);
+}
+.game .space-card .details h3 .dot { width: 14px; height: 14px; border: 1.5px solid rgba(255, 255, 255, 0.75); }
+.game .space-card .rents tr.now td { background: rgba(224, 182, 84, 0.26); color: #fffdf5; }
 
 /* ---------- avvisi e momenti forti ---------- */
 .notice {
-  background: var(--tbl-paper); border: 2px solid var(--tbl-ink); border-left: 8px solid var(--game-gold);
-  border-radius: 10px; font-weight: 700; box-shadow: var(--tbl-key), 0 10px 24px rgba(0, 0, 0, 0.3);
-  animation: notice-drop 0.4s var(--bounce);
+  background: #12231a; color: #f7f2e6; border: 1.5px solid var(--tbl-brass-soft); border-left: 6px solid var(--tbl-brass);
+  border-radius: 10px; font-weight: 700; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+  animation: notice-drop 0.36s var(--bounce);
 }
-@keyframes notice-drop { from { opacity: 0; transform: translateY(-20px) rotate(-2deg); } }
+@keyframes notice-drop { from { opacity: 0; transform: translateY(-16px); } }
 .moment {
-  background: var(--tbl-paper); border: 3px solid var(--tbl-ink); border-top: 14px solid var(--c, var(--accent)); border-radius: 16px;
-  box-shadow: inset 0 0 0 4px var(--tbl-paper), inset 0 0 0 5px color-mix(in srgb, var(--tbl-ink) 18%, transparent), 0 6px 0 var(--tbl-ink), 0 24px 50px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #162b21 0%, #0e1c15 100%);
+  color: #faf4e6;
+  border: 2px solid var(--tbl-brass); border-top: 10px solid var(--c, var(--tbl-brass)); border-radius: 16px;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.62);
   padding: 20px 28px;
 }
 .moment p { font-family: var(--font-title); font-weight: 900; font-size: 1.25em; }
-.moment-icon { font-size: 3.2em; animation: bump 0.6s var(--bounce) 0.1s both; }
-@keyframes moment-pop { from { opacity: 0; transform: scale(0.6) rotate(-6deg); } 12% { opacity: 1; transform: scale(1.06) rotate(1deg); } 20% { transform: scale(1) rotate(0); } 85% { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+.moment-icon { font-size: 3.2em; animation: bump 0.55s var(--bounce) 0.08s both; }
+@keyframes moment-pop { from { opacity: 0; transform: scale(0.75); } 12% { opacity: 1; transform: scale(1.04); } 20% { transform: scale(1); } 85% { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
 .money-delta { border: 1.5px solid var(--tbl-ink); }
 
-/* ---------- fine partita: il vincitore sulla targa, il podio con le medaglie ---------- */
+/* ---------- fine partita ---------- */
 .game .winner {
-  display: inline-block; margin: 6px 0; padding: 0.25em 0.8em; border-radius: 12px; color: #fff; text-align: center;
-  background: var(--game-crimson); border: 3px solid var(--tbl-ink); font-family: var(--font-title); font-weight: 900;
-  box-shadow: inset 0 0 0 3px var(--game-crimson), inset 0 0 0 6px var(--game-gold), 0 8px 18px rgba(0, 0, 0, 0.3);
-  transform: rotate(-2deg); animation: plate-in 0.7s var(--bounce) both;
+  display: inline-block; margin: 6px 0; padding: 0.25em 0.85em; border-radius: 12px; color: #081c12; text-align: center;
+  background: linear-gradient(180deg, #f6dc8d 0%, #daa53d 100%); border: 2px solid #fff5d6; font-family: var(--font-title); font-weight: 900;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
 }
 .game .summary { box-shadow: none; }
-.game .summary h4 { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.95em; }
-.game .standings li { padding: 6px 8px; border-radius: 10px; background: var(--tbl-paper-2); animation: pop-in 0.4s var(--bounce) both; }
-.game .standings li:nth-child(2) { animation-delay: 0.1s; }
-.game .standings li:nth-child(3) { animation-delay: 0.2s; }
-.game .standings li:first-child { background: color-mix(in srgb, var(--game-gold) 35%, var(--tbl-paper)); border: 2px solid var(--tbl-ink); box-shadow: var(--tbl-key); font-size: 1.08em; }
+.game .summary h4 { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.95em; color: var(--tbl-brass); }
+.game .standings li { padding: 6px 8px; border-radius: 10px; background: #16281f; animation: pop-in 0.4s var(--bounce) both; }
+.game .standings li:nth-child(2) { animation-delay: 0.08s; }
+.game .standings li:nth-child(3) { animation-delay: 0.16s; }
+.game .standings li:first-child { background: rgba(224, 182, 84, 0.22); border: 1.5px solid var(--tbl-brass); font-size: 1.08em; }
 .game .standings .medal { font-size: 1.35em; }
-.game .awards li { padding: 6px 8px; border-radius: 10px; border: 1.5px dashed color-mix(in srgb, var(--tbl-ink) 30%, transparent); }
+.game .awards li { padding: 6px 8px; border-radius: 10px; border: 1px dashed var(--tbl-brass-soft); }
 .game .award-emoji { font-size: 1.5em; }
 
-/* ---------- telefono: la barra dei comandi è un atto appoggiato sul panno ---------- */
+/* ---------- telefono ---------- */
 @media (max-width: 900px) {
   .game .action-bar {
-    background: var(--tbl-paper); border: 2px solid var(--tbl-ink); border-bottom: none;
-    box-shadow: 0 -3px 0 var(--game-gold), 0 -6px 0 var(--tbl-ink), 0 -10px 30px rgba(0, 0, 0, 0.35);
+    background: #102018; color: #f7f2e6; border-top: 2px solid var(--tbl-brass);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
   }
-  .game .side { background: var(--tbl-felt); background-color: #1d5a3a; }
-  .game .side .view-buttons.in-drawer { background: var(--tbl-paper); border: 2px solid var(--tbl-ink); border-radius: 14px; padding: 6px; box-shadow: var(--tbl-key); }
+  .game .side { background: var(--tbl-felt); background-color: #0d261a; }
+  .game .side .view-buttons.in-drawer { background: #12231a; border: 1.5px solid var(--tbl-brass-soft); border-radius: 14px; padding: 6px; box-shadow: var(--tbl-key); }
   .game2d .board { width: calc(min(100cqw, 100cqh) - 12px); height: calc(min(100cqw, 100cqh) - 12px); }
-  .game .board { border-width: 3px; box-shadow: 0 0 0 2px var(--game-gold), 0 0 0 4px var(--tbl-ink), 0 14px 30px rgba(0, 0, 0, 0.45); }
+  .game .board { border-width: 3px; box-shadow: 0 0 0 2px var(--tbl-brass), 0 14px 30px rgba(0, 0, 0, 0.52); }
   .game .space.corner { font-size: clamp(5px, 1.45vw, 8.5px); letter-spacing: 0; }
   .game .center .title { display: none; }
 }
@@ -254,15 +264,12 @@ body:has(.game) { background: #174931; background-image: var(--tbl-felt); backgr
   .game .space .price { display: none; }
 }
 
-/* ---------- computer: la partita a tutto schermo, i pannelli sopra ai lati ----------
-   Il tabellone (2D o 3D) occupa tutta la finestra; il turno e i comandi stanno a destra,
-   i giocatori a sinistra (sugli schermi medi tutto a destra), la barra degli strumenti in basso al centro. */
+/* ---------- desktop: tabellone a tutto schermo con HUD fluttuante ai lati ---------- */
 @media (min-width: 901px) {
   .game { display: block; max-width: none; margin: 0; padding: 0; min-height: 100vh; min-height: 100dvh; --panel-w: 340px; --gap: 14px; }
   .game .stage, .game2d .stage, .game3d .stage {
     position: fixed; inset: 0; height: 100vh; height: 100dvh; border-radius: 0; border: none; box-shadow: none;
   }
-  /* nel 2D il tabellone sta nello spazio libero tra i pannelli */
   .game2d .stage { padding: 18px calc(var(--panel-w) + var(--gap) * 2) 18px var(--gap); }
   .game .side {
     position: fixed; z-index: 10; top: var(--gap); right: var(--gap); bottom: var(--gap); width: var(--panel-w);
@@ -270,9 +277,8 @@ body:has(.game) { background: #174931; background-image: var(--tbl-felt); backgr
   }
   .game .side > .saved, .game .side > .link, .game .side .report-link, .game .slots-box > summary { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
   .game3d .side > .saved, .game3d .side > .link, .game3d .side .report-link, .game3d .slots-box {
-    background: rgba(15, 40, 27, 0.72); border-radius: 10px; padding: 4px 10px; align-self: stretch; text-align: center;
+    background: rgba(12, 26, 19, 0.88); border: 1px solid var(--tbl-brass-soft); border-radius: 10px; padding: 5px 10px; align-self: stretch; text-align: center;
   }
-  /* strumenti della vista: in basso al centro, sopra la partita */
   .game .view-buttons.overlay, .game2d .view-buttons.overlay {
     top: auto; right: auto; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 9;
   }
@@ -284,7 +290,6 @@ body:has(.game) { background: #174931; background-image: var(--tbl-felt); backgr
   .game .view3d-reset { right: calc(var(--panel-w) + var(--gap) * 2); bottom: calc(var(--gap) + 72px + env(safe-area-inset-bottom)); }
   .game2d .board { width: calc(min(100cqw, 100cqh) - 12px); height: calc(min(100cqw, 100cqh) - 12px); }
 }
-/* schermi larghi: i giocatori nel pannello di sinistra */
 @media (min-width: 1280px) {
   .game { --left-w: 310px; }
   .game .players-list .money { font-size: 1.15em; white-space: nowrap; }
