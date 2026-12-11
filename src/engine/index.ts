@@ -8,3 +8,5 @@ export * from './save';
 export * from './presets';
 export * from './cards';
 export * from './boardCheck';
+export * from './heroes';
+export * from './scenarios';

@@ -1,7 +1,8 @@
 // Regole di gioco: ogni azione produce un nuovo stato senza modificare quello precedente.
 import { rollDice } from './dice';
 import { deckCards, findCard } from './cards';
-import { defaultRules, emptyStats, shuffle, withRng, EVENT_IDS, FOUNTAIN_FACTOR, LANDMARK_IDS, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type LandmarkId, JAIL_FINE, MARKET_IDS, MARKET_PAY, MAX_JAIL_ATTEMPTS, SPRINT_FACES, UPKEEP_PER_HOUSE, WHEEL_EVERY, type EventId, type GameContext, type GroupEvent, type MarketId, type SprintFace, type GameState, type Player, type PlayerStats, type TradeOffer, type TradeSide } from './state';
+import { defaultRules, emptyStats, shuffle, withRng, EVENT_IDS, FOUNTAIN_FACTOR, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, LOAN_MAX, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type LandmarkId, MARKET_IDS, MARKET_PAY, MAX_JAIL_ATTEMPTS, SPRINT_FACES, UPKEEP_PER_HOUSE, WHEEL_EVERY, type EventId, type GameContext, type GroupEvent, type MarketId, type SprintFace, type GameState, type Player, type PlayerStats, type TradeOffer, type TradeSide } from './state';
+import { heroBuildCost, heroBuyPrice, heroJailFine, heroLoanInterest, heroRentAdjust, heroSalaryBonus, heroTaxAmount } from './heroes';
 import type { BoardData, Card, CardEffect, DeckId, PropertySpace, Space } from './types';
 import { format, type MsgKey, type Params } from '../i18n';
 
@@ -18,6 +19,7 @@ export type Action =
   | { type: 'endTurn' }
   | { type: 'bankrupt' }
   | { type: 'bid'; amount: number }
+  | { type: 'secretBid'; amount: number }
   | { type: 'pass' }
   | { type: 'proposeTrade'; offer: Omit<TradeOffer, 'from'> }
   | { type: 'acceptTrade' }
@@ -29,7 +31,10 @@ export type Action =
   | { type: 'buyShare'; group: string }
   | { type: 'sellShare'; group: string }
   | { type: 'buildLandmark'; group: string; landmark: LandmarkId }
-  | { type: 'sellLandmark'; group: string };
+  | { type: 'sellLandmark'; group: string }
+  // prestiti bancari (regola facoltativa)
+  | { type: 'takeLoan'; amount: number }
+  | { type: 'repayLoan'; amount: number };
 
 export const MIN_BID = 10;
 // controproposte per trattativa: chi riceve ne fa una, chi ha proposto può rispondere con un'altra
@@ -150,6 +155,7 @@ export function netWorth(state: GameState, ctx: GameContext, playerId: number): 
     total += holders.filter((h) => h === playerId).length * sharePrice(ctx, group);
   }
   for (const [group, lm] of Object.entries(state.landmarks ?? {})) if (lm.owner === playerId) total += landmarkPrice(ctx, group);
+  total -= state.players[playerId].loan ?? 0;
   return total;
 }
 
@@ -315,15 +321,27 @@ function moveForwardTo(state: GameState, ctx: GameContext, index: number): void 
 }
 
 function collectSalary(state: GameState, ctx: GameContext): void {
-  const salary = salaryOf(state, ctx);
-  current(state).money += salary;
-  log(state, 'log.passGo', { name: current(state).name, amount: salary });
+  const p = current(state);
+  const salary = salaryOf(state, ctx) + heroSalaryBonus(state, p.id);
+  p.money += salary;
+  log(state, 'log.passGo', { name: p.name, amount: salary });
   // il mercato coperto rende a ogni passaggio dalla Partenza
   for (const [group, lm] of Object.entries(state.landmarks ?? {})) {
     if (lm.id !== 'mercato' || lm.owner !== state.current) continue;
     const amount = MARKET_HALL_PAY * groupProperties(ctx, group).length;
-    current(state).money += amount;
-    log(state, 'log.marketHall', { name: current(state).name, amount, group });
+    p.money += amount;
+    log(state, 'log.marketHall', { name: p.name, amount, group });
+  }
+  // rimborso automatico a rate del prestito bancario
+  if (p.loan && p.loan > 0 && p.money > 0) {
+    const installment = Math.min(p.loan, LOAN_INSTALLMENT, p.money);
+    if (installment > 0) {
+      p.money -= installment;
+      const left = p.loan - installment;
+      if (left > 0) p.loan = left;
+      else delete p.loan;
+      log(state, 'log.loanInstallment', { name: p.name, amount: installment });
+    }
   }
 }
 
@@ -352,25 +370,33 @@ function resolveLanding(state: GameState, ctx: GameContext): void {
   if (isBuyable(space)) {
     const own = state.ownership[space.id];
     if (!own) {
+      if (p.money < 0) {
+        finishMove(state);
+        return;
+      }
       state.phase = 'buy';
       return;
     }
     if (own.owner !== p.id && !sameTeam(state, p.id, own.owner)) {
       const base = computeRent(state, ctx, space.id, diceTotal(state));
       // Dado Sprint "Affitto pieno": vale solo per l'arrivo di questo lancio
-      const rent = state.sprintRent ? base * 2 : base;
+      const rawRent = state.sprintRent ? base * 2 : base;
+      const rent = heroRentAdjust(state, own.owner, p.id, rawRent);
       if (rent > 0) {
+        const payerBefore = p.money;
         pay(state, p.id, rent, own.owner);
         stat(state, p.id).rentPaid += rent;
         stat(state, own.owner).rentReceived += rent;
         log(state, 'log.rent', { name: p.name, amount: rent, owner: state.players[own.owner].name });
-        if (space.type === 'property') payDividends(state, space.group, rent, p.id, own.owner);
+        const collected = Math.max(0, Math.min(rent, Math.max(0, payerBefore)));
+        if (space.type === 'property' && collected > 0) payDividends(state, space.group, collected, p.id, own.owner);
       }
     }
   } else if (space.type === 'tax') {
-    pay(state, p.id, space.amount, null);
-    stat(state, p.id).taxesPaid += space.amount;
-    log(state, 'log.tax', { name: p.name, amount: space.amount });
+    const tax = heroTaxAmount(state, p.id, space.amount);
+    pay(state, p.id, tax, null);
+    stat(state, p.id).taxesPaid += tax;
+    log(state, 'log.tax', { name: p.name, amount: tax });
   } else if (space.type === 'card') {
     drawCard(state, ctx, space.deck);
     if (state.phase === 'buy' || state.phase === 'cardChoice') return;
@@ -386,7 +412,7 @@ function resolveLanding(state: GameState, ctx: GameContext): void {
 
 // Dopo aver risolto la casella: rilancia se c'era un doppio, altrimenti fine turno.
 // Chi è in debito non rilancia: deve prima saldare o dichiarare bancarotta.
-// Chi ha quote del quartiere riceve dal proprietario una parte dell'affitto appena incassato.
+// Chi ha quote del quartiere riceve dal proprietario una parte dell'affitto effettivamente incassato.
 // Chi paga l'affitto e il proprietario stesso non ricevono niente dalle loro quote.
 function payDividends(state: GameState, group: string, rent: number, payer: number, owner: number): void {
   if (!state.rules?.shares) return;
@@ -394,11 +420,13 @@ function payDividends(state: GameState, group: string, rent: number, payer: numb
   if (cut <= 0) return;
   for (const holder of sharesOf(state, group)) {
     if (holder === payer || holder === owner || state.players[holder].bankrupt) continue;
-    state.players[owner].money -= cut;
-    state.players[holder].money += cut;
+    const paid = Math.min(cut, Math.max(0, state.players[owner].money));
+    if (paid <= 0) break;
+    state.players[owner].money -= paid;
+    state.players[holder].money += paid;
     const st = stat(state, holder);
-    st.dividends = (st.dividends ?? 0) + cut;
-    log(state, 'log.dividend', { name: state.players[holder].name, amount: cut, group });
+    st.dividends = (st.dividends ?? 0) + paid;
+    log(state, 'log.dividend', { name: state.players[holder].name, amount: paid, group });
   }
 }
 
@@ -441,10 +469,16 @@ function doChooseCard(state: GameState, ctx: GameContext, option: number): void 
   const chosen = card.effect.options[option];
   if (!chosen) throw new RuleError('err.badChoice');
   state.pendingCard = null;
+  const ret = state.returnPhase;
+  if (ret !== undefined) delete state.returnPhase;
   log(state, 'log.chooses', { name: current(state).name, choice: `${card.id}#${option}` });
   applyCardEffect(state, ctx, chosen.effect);
-  // effetti senza movimento: il turno prosegue come dopo una carta normale
-  if (state.phase === 'cardChoice') finishMove(state);
+  // effetti senza movimento: ripristina la fase di provenienza o prosegue come dopo una carta normale
+  if (state.phase === 'cardChoice') {
+    const p = current(state);
+    if (ret && !p.inJail && p.money >= 0) state.phase = ret;
+    else finishMove(state);
+  }
 }
 
 function applyCardEffect(state: GameState, ctx: GameContext, effect: CardEffect): void {
@@ -544,10 +578,16 @@ function doRoll(state: GameState, ctx: GameContext): void {
         return;
       }
       // terzo tentativo fallito: paga la multa ed esce comunque
-      pay(state, p.id, JAIL_FINE, null);
+      const fine = heroJailFine(state, p.id);
+      pay(state, p.id, fine, null);
       p.inJail = false;
       p.jailAttempts = 0;
-      log(state, 'log.jailFine', { name: p.name, amount: JAIL_FINE });
+      log(state, 'log.jailFine', { name: p.name, amount: fine });
+      if (p.money < 0) {
+        state.extraRoll = false;
+        state.phase = 'endTurn';
+        return;
+      }
     }
     // uscendo dalla Caserma non si rilancia, nemmeno con un doppio
     state.extraRoll = false;
@@ -599,11 +639,12 @@ function doBuy(state: GameState, ctx: GameContext): void {
   const p = current(state);
   const space = ctx.board.spaces[p.position];
   if (!isBuyable(space) || !('price' in space)) throw new RuleError('err.notForSale');
-  if (p.money < space.price) throw new RuleError('err.noMoney');
-  p.money -= space.price;
+  const price = heroBuyPrice(state, p.id, space.price);
+  if (p.money < price) throw new RuleError('err.noMoney');
+  p.money -= price;
   state.ownership[space.id] = { owner: p.id, houses: 0, mortgaged: false };
   stat(state, p.id).bought++;
-  log(state, 'log.buys', { name: p.name, space: space.id, amount: space.price });
+  log(state, 'log.buys', { name: p.name, space: space.id, amount: price });
   finishMove(state);
 }
 
@@ -639,17 +680,19 @@ function startAuction(state: GameState, ctx: GameContext, spaceId: string, queue
     afterAuction(state, ctx, queue);
     return;
   }
+  const isSecret = !!state.rules?.secretAuctions;
   state.auction = {
     spaceId,
     highestBid: 0,
     highestBidder: null,
     bidders,
     turn: 0,
-    ...(state.rules?.fastAuctions ? { bids: 0 } : {}),
+    ...(isSecret ? { secret: true, sealedBids: {} } : {}),
+    ...(!isSecret && state.rules?.fastAuctions ? { bids: 0 } : {}),
     ...(queue ? { queue } : {}),
   };
   state.phase = 'auction';
-  log(state, 'log.auction', { space: space.id });
+  log(state, isSecret ? 'log.secretAuction' : 'log.auction', { space: space.id });
 }
 
 function afterAuction(state: GameState, ctx: GameContext, queue?: string[]): void {
@@ -666,6 +709,7 @@ function afterAuction(state: GameState, ctx: GameContext, queue?: string[]): voi
 function doBid(state: GameState, ctx: GameContext, amount: number): void {
   requirePhase(state, 'auction');
   const a = state.auction!;
+  if (a.secret) throw new RuleError('err.secretAuctionOnly');
   const bidder = state.players[a.bidders[a.turn]];
   if (!Number.isInteger(amount) || amount < a.highestBid + minRaise(state)) throw new RuleError('err.bidTooLow');
   if (amount > bidder.money) throw new RuleError('err.noMoney');
@@ -677,9 +721,50 @@ function doBid(state: GameState, ctx: GameContext, amount: number): void {
   checkAuctionEnd(state, ctx);
 }
 
+function doSecretBid(state: GameState, ctx: GameContext, amount: number): void {
+  requirePhase(state, 'auction');
+  const a = state.auction!;
+  if (!a.secret) throw new RuleError('err.notNow');
+  const bidderId = a.bidders[a.turn];
+  const bidder = state.players[bidderId];
+  if (!Number.isInteger(amount) || amount < 0 || (amount > 0 && amount < MIN_BID)) throw new RuleError('err.bidTooLow');
+  if (amount > bidder.money) throw new RuleError('err.noMoney');
+  a.sealedBids ??= {};
+  a.sealedBids[bidderId] = amount;
+  log(state, amount > 0 ? 'log.secretBidSubmitted' : 'log.passes', { name: bidder.name });
+  a.turn++;
+  if (a.turn < a.bidders.length) return;
+  let bestBid = 0;
+  let bestBidder: number | null = null;
+  for (const id of a.bidders) {
+    const bid = a.sealedBids[id] ?? 0;
+    if (bid > bestBid) {
+      bestBid = bid;
+      bestBidder = id;
+    }
+  }
+  a.highestBid = bestBid;
+  a.highestBidder = bestBidder;
+  const space = spaceById(ctx, a.spaceId);
+  if (bestBidder !== null && bestBid > 0) {
+    const w = state.players[bestBidder];
+    w.money -= bestBid;
+    state.ownership[a.spaceId] = { owner: w.id, houses: 0, mortgaged: false };
+    stat(state, w.id).bought++;
+    log(state, 'log.auctionWon', { name: w.name, space: space.id, amount: bestBid });
+  } else {
+    log(state, 'log.noBids', { space: space.id });
+  }
+  afterAuction(state, ctx, a.queue);
+}
+
 function doPass(state: GameState, ctx: GameContext): void {
   requirePhase(state, 'auction');
   const a = state.auction!;
+  if (a.secret) {
+    doSecretBid(state, ctx, 0);
+    return;
+  }
   const id = a.bidders[a.turn];
   log(state, 'log.passes', { name: state.players[id].name });
   a.bidders.splice(a.turn, 1);
@@ -706,14 +791,45 @@ function checkAuctionEnd(state: GameState, ctx: GameContext): void {
 
 // ---------- scambi ----------
 
+function isEmptySide(x: TradeSide): boolean {
+  return x.money === 0 && x.spaces.length === 0 && !(x.jailCards && x.jailCards > 0) && !(x.shares && x.shares.length > 0);
+}
+
+function cloneSide(x: TradeSide): TradeSide {
+  return {
+    money: x.money,
+    spaces: [...x.spaces],
+    ...(x.jailCards ? { jailCards: x.jailCards } : {}),
+    ...(x.shares?.length ? { shares: [...x.shares] } : {}),
+  };
+}
+
 function validateSide(state: GameState, ctx: GameContext, owner: number, side: TradeSide): void {
   if (!Number.isInteger(side.money) || side.money < 0) throw new RuleError('err.badAmount');
+  if (new Set(side.spaces).size !== side.spaces.length) throw new RuleError('err.dupSpaces');
+  const givesAssets = side.money > 0 || side.spaces.length > 0 || (side.jailCards ?? 0) > 0 || (side.shares?.length ?? 0) > 0;
+  if (givesAssets && state.players[owner].money < 0) {
+    throw new RuleError('err.tradeInDebt', { name: state.players[owner].name });
+  }
   if (side.money > Math.max(state.players[owner].money, 0)) throw new RuleError('err.playerNoMoney', { name: state.players[owner].name });
   for (const id of side.spaces) {
     const space = spaceById(ctx, id);
     if (state.ownership[id]?.owner !== owner) throw new RuleError('err.notOwnedBy', { space: space.id, name: state.players[owner].name });
     if (space.type === 'property' && groupHasBuildings(state, ctx, space.group)) {
       throw new RuleError('err.sellGroupHousesOf', { space: space.id });
+    }
+  }
+  const jc = side.jailCards ?? 0;
+  if (!Number.isInteger(jc) || jc < 0 || jc > state.players[owner].jailCards.length) {
+    throw new RuleError('err.noJailCard');
+  }
+  if (side.shares?.length) {
+    if (!state.rules?.shares) throw new RuleError('err.sharesOff');
+    const counts = new Map<string, number>();
+    for (const g of side.shares) counts.set(g, (counts.get(g) ?? 0) + 1);
+    for (const [g, needed] of counts) {
+      const owned = sharesOf(state, g).filter((h) => h === owner).length;
+      if (owned < needed) throw new RuleError('err.noShare');
     }
   }
 }
@@ -723,12 +839,11 @@ function doProposeTrade(state: GameState, ctx: GameContext, offer: Omit<TradeOff
   const from = state.current;
   const to = state.players[offer.to];
   if (!to || to.bankrupt || to.id === from) throw new RuleError('err.otherPlayer');
-  const empty = (x: TradeSide) => x.money === 0 && x.spaces.length === 0;
-  if (empty(offer.give) && empty(offer.get)) throw new RuleError('err.emptyTrade');
+  if (isEmptySide(offer.give) && isEmptySide(offer.get)) throw new RuleError('err.emptyTrade');
   validateSide(state, ctx, from, offer.give);
   validateSide(state, ctx, offer.to, offer.get);
   validateInterest(state, ctx, { from, ...offer });
-  state.trade = { from, ...offer, give: { ...offer.give, spaces: [...offer.give.spaces] }, get: { ...offer.get, spaces: [...offer.get.spaces] } };
+  state.trade = { from, to: offer.to, give: cloneSide(offer.give), get: cloneSide(offer.get) };
   if (current(state).isBot) state.tradeProposedThisTurn = true;
   log(state, 'log.proposes', { name: current(state).name, to: to.name });
 }
@@ -763,6 +878,18 @@ function transfer(state: GameState, from: number, to: number, side: TradeSide): 
   state.players[from].money -= side.money;
   state.players[to].money += side.money;
   for (const id of side.spaces) state.ownership[id].owner = to;
+  for (let i = 0; i < (side.jailCards ?? 0); i++) {
+    const cardId = state.players[from].jailCards.pop();
+    if (cardId) state.players[to].jailCards.push(cardId);
+  }
+  if (side.shares?.length && state.shares) {
+    for (const group of side.shares) {
+      const list: number[] | undefined = state.shares[group];
+      if (!list) continue;
+      const idx = list.indexOf(from);
+      if (idx >= 0) list[idx] = to;
+    }
+  }
 }
 
 function doAcceptTrade(state: GameState, ctx: GameContext): void {
@@ -796,12 +923,11 @@ function doCounterTrade(state: GameState, ctx: GameContext, offer: { give: Trade
   const counters = t.counters ?? 0;
   if (counters >= MAX_COUNTERS) throw new RuleError('err.noMoreCounters');
   const counter = { from: t.to, to: t.from, give: offer.give, get: offer.get };
-  const empty = (x: TradeSide) => x.money === 0 && x.spaces.length === 0;
-  if (empty(offer.give) && empty(offer.get)) throw new RuleError('err.emptyTrade');
+  if (isEmptySide(offer.give) && isEmptySide(offer.get)) throw new RuleError('err.emptyTrade');
   validateSide(state, ctx, counter.from, counter.give);
   validateSide(state, ctx, counter.to, counter.get);
   validateInterest(state, ctx, counter);
-  state.trade = { ...counter, give: { ...offer.give, spaces: [...offer.give.spaces] }, get: { ...offer.get, spaces: [...offer.get.spaces] }, counters: counters + 1 };
+  state.trade = { from: counter.from, to: counter.to, give: cloneSide(offer.give), get: cloneSide(offer.get), counters: counters + 1 };
   log(state, 'log.counters', { name: state.players[counter.from].name });
 }
 
@@ -830,11 +956,12 @@ function doPayJailFine(state: GameState): void {
   requirePhase(state, 'roll');
   const p = current(state);
   if (!p.inJail) throw new RuleError('err.notInJail');
-  if (p.money < JAIL_FINE) throw new RuleError('err.noMoney');
-  pay(state, p.id, JAIL_FINE, null);
+  const fine = heroJailFine(state, p.id);
+  if (p.money < fine) throw new RuleError('err.noMoney');
+  pay(state, p.id, fine, null);
   p.inJail = false;
   p.jailAttempts = 0;
-  log(state, 'log.jailFine', { name: p.name, amount: JAIL_FINE });
+  log(state, 'log.jailFine', { name: p.name, amount: fine });
 }
 
 function doUseJailCard(state: GameState, ctx: GameContext): void {
@@ -852,6 +979,7 @@ function doUseJailCard(state: GameState, ctx: GameContext): void {
 
 function doBuild(state: GameState, ctx: GameContext, spaceId: string): void {
   requirePhase(state, 'roll', 'buy', 'endTurn');
+  const prevPhase = state.phase;
   const { space, own } = requireOwnedProperty(state, ctx, spaceId);
   if (space.type !== 'property') throw new RuleError('err.buildOnlyStreets');
   if (!ownsWholeGroup(state, ctx, state.current, space.group)) throw new RuleError('err.needGroup');
@@ -861,8 +989,9 @@ function doBuild(state: GameState, ctx: GameContext, spaceId: string): void {
   // costruzione uniforme: non si può superare di più di una casa le altre vie del quartiere
   if (own.houses > Math.min(...group.map((g) => g.houses))) throw new RuleError('err.buildEvenly');
   const p = current(state);
-  if (p.money < space.housePrice) throw new RuleError('err.noMoney');
-  p.money -= space.housePrice;
+  const cost = heroBuildCost(state, p.id, space.housePrice);
+  if (p.money < cost) throw new RuleError('err.noMoney');
+  p.money -= cost;
   own.houses++;
   stat(state, p.id).built++;
   log(state, 'log.builds', { name: p.name, space: space.id });
@@ -870,8 +999,11 @@ function doBuild(state: GameState, ctx: GameContext, spaceId: string): void {
   if (state.rules?.buildCards && group.reduce((sum, g) => sum + g.houses, 0) === 3) {
     log(state, 'log.buildCard', { name: p.name, group: space.group });
     drawCard(state, ctx, 'cantiere');
-    if (state.phase !== 'buy' && state.phase !== 'cardChoice' && (p.money < 0 || p.inJail)) {
-      finishMove(state);
+    if (state.phase === 'cardChoice') {
+      if (prevPhase !== 'endTurn') state.returnPhase = prevPhase;
+    } else if (state.phase !== 'buy') {
+      if (p.money < 0 || p.inJail) finishMove(state);
+      else state.phase = prevPhase;
     }
   }
 }
@@ -967,6 +1099,48 @@ function doSellLandmark(state: GameState, ctx: GameContext, group: string): void
   state.landmarks = rest;
   current(state).money += landmarkPrice(ctx, group) / 2;
   log(state, 'log.sellsLandmark', { name: current(state).name, landmark: lm.id, group });
+}
+
+// ---------- prestiti bancari (regola facoltativa) ----------
+
+export function loanDebtFor(state: GameState, playerId: number, principal: number): number {
+  return Math.round(principal * (1 + heroLoanInterest(state, playerId)));
+}
+
+export function canTakeLoan(state: GameState, playerId: number, amount: number): boolean {
+  if (!state.rules?.loans) return false;
+  if (!(LOAN_AMOUNTS as readonly number[]).includes(amount)) return false;
+  const p = state.players[playerId];
+  if (!p || p.bankrupt) return false;
+  return (p.loan ?? 0) + loanDebtFor(state, playerId, amount) <= LOAN_MAX;
+}
+
+function doTakeLoan(state: GameState, amount: number): void {
+  requirePhase(state, 'roll', 'buy', 'endTurn');
+  if (!state.rules?.loans) throw new RuleError('err.loansOff');
+  if (!(LOAN_AMOUNTS as readonly number[]).includes(amount)) throw new RuleError('err.badLoanAmount');
+  const p = current(state);
+  const owed = loanDebtFor(state, p.id, amount);
+  if ((p.loan ?? 0) + owed > LOAN_MAX) throw new RuleError('err.loanLimit');
+  p.loan = (p.loan ?? 0) + owed;
+  p.money += amount;
+  if (p.money >= 0) state.creditor = null;
+  log(state, 'log.takeLoan', { name: p.name, amount, owed });
+}
+
+function doRepayLoan(state: GameState, amount: number): void {
+  requirePhase(state, 'roll', 'buy', 'endTurn');
+  const p = current(state);
+  const debt = p.loan ?? 0;
+  if (debt <= 0) throw new RuleError('err.noLoan');
+  if (!Number.isInteger(amount) || amount <= 0) throw new RuleError('err.badAmount');
+  const payAmount = Math.min(amount, debt);
+  if (p.money < payAmount) throw new RuleError('err.noMoney');
+  p.money -= payAmount;
+  const left = debt - payAmount;
+  if (left > 0) p.loan = left;
+  else delete p.loan;
+  log(state, 'log.repayLoan', { name: p.name, amount: payAmount });
 }
 
 function nextPlayer(state: GameState, ctx: GameContext): void {
@@ -1153,9 +1327,9 @@ function doBankrupt(state: GameState, ctx: GameContext): void {
     }
   }
   if (creditor !== null) {
-    // il creditore restituisce la parte di debito che il fallito non poteva coprire
+    // il creditore restituisce la parte di debito che il fallito non poteva coprire, senza andare in negativo
     const c = state.players[creditor];
-    c.money += p.money;
+    c.money = Math.max(0, c.money + p.money);
     // e paga gli interessi sulle caselle ipotecate ricevute, per quanto può
     const due = Math.min(interestOn(state, ctx, mortgagedToCreditor), Math.max(c.money, 0));
     if (due > 0) {
@@ -1171,6 +1345,7 @@ function doBankrupt(state: GameState, ctx: GameContext): void {
     (state.decks[card.deck] ??= []).push(card.id);
   }
   p.jailCards = [];
+  delete p.loan;
   p.money = 0;
   p.bankrupt = true;
   p.inJail = false;
@@ -1229,6 +1404,7 @@ export function applyAction(state: GameState, action: Action, gameCtx: GameConte
     case 'endTurn': doEndTurn(next, ctx); break;
     case 'bankrupt': doBankrupt(next, ctx); break;
     case 'bid': doBid(next, ctx, action.amount); break;
+    case 'secretBid': doSecretBid(next, ctx, action.amount); break;
     case 'pass': doPass(next, ctx); break;
     case 'proposeTrade': doProposeTrade(next, ctx, action.offer); break;
     case 'acceptTrade': doAcceptTrade(next, ctx); break;
@@ -1239,6 +1415,8 @@ export function applyAction(state: GameState, action: Action, gameCtx: GameConte
     case 'sellShare': doSellShare(next, ctx, action.group); break;
     case 'buildLandmark': doBuildLandmark(next, ctx, action.group, action.landmark); break;
     case 'sellLandmark': doSellLandmark(next, ctx, action.group); break;
+    case 'takeLoan': doTakeLoan(next, action.amount); break;
+    case 'repayLoan': doRepayLoan(next, action.amount); break;
   }
   // obiettivi della partita: si controllano dopo ogni mossa, ma non a metà di un'asta o di uno scambio
   if (next.phase !== 'gameOver' && next.phase !== 'auction' && !next.trade) checkGoals(next, ctx);

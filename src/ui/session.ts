@@ -143,9 +143,23 @@ export class GameSession {
     const actorBot = !!prev.players[actingPlayer(prev)].isBot;
     this.state = applyAction(prev, action, this.ctx);
     this.actions.push(action);
-    // si può annullare solo quello che fa una persona dopo l'ultimo lancio dei dadi
-    if (!actorBot && isUndoable(action)) this.undoStack.push({ state: prev, actions: this.actions.length - 1 });
-    else this.undoStack = [];
+    const decksChanged =
+      prev.decks.sorte.length !== this.state.decks.sorte.length ||
+      prev.decks.quartiere.length !== this.state.decks.quartiere.length ||
+      (prev.decks.cantiere?.length ?? 0) !== (this.state.decks.cantiere?.length ?? 0) ||
+      prev.decks.sorte[0] !== this.state.decks.sorte[0] ||
+      prev.decks.quartiere[0] !== this.state.decks.quartiere[0] ||
+      prev.decks.cantiere?.[0] !== this.state.decks.cantiere?.[0];
+    const drewCardOrRandom =
+      this.state.rngState !== prev.rngState ||
+      this.state.pendingCard !== prev.pendingCard ||
+      decksChanged;
+    // si può annullare solo quello che fa una persona dopo l'ultimo lancio, senza aver pescato carte
+    if (!actorBot && isUndoable(action) && !drewCardOrRandom) {
+      this.undoStack.push({ state: prev, actions: this.actions.length - 1 });
+    } else {
+      this.undoStack = [];
+    }
     return prev;
   }
 

@@ -1,0 +1,20 @@
+{
+  "cantiere-01": { "text": "Excavación con suerte: bajo los cimientos aparece una vieja caja fuerte. Cobra 120." },
+  "cantiere-02": { "text": "La hormigonera bloquea el cruce en hora punta. Multa de tráfico: paga 80." },
+  "cantiere-03": { "text": "Bono municipal por los paneles solares en el tejado nuevo. Cobra 90." },
+  "cantiere-04": { "text": "Lluvia repentina sobre el cemento fresco: hay que rehacer la entrada. Paga 70." },
+  "cantiere-05": { "text": "Inauguración de la obra con bocadillos y bebidas para todos. Paga 20 a cada jugador." },
+  "cantiere-06": { "text": "Los vecinos hacen una colecta para agradecerte la acera nueva. Cada jugador te da 20." },
+  "cantiere-07": { "text": "Inspección extraordinaria de los andamios. Paga 20 por cada casa y 70 por cada palacio." },
+  "cantiere-08": { "text": "El proveedor de ladrillos te hace un descuento por volumen. Cobra 35." },
+  "cantiere-09": { "text": "Obra abierta sin el cartel reglamentario: los guardias te llevan al Cuartel." },
+  "cantiere-10": { "text": "Vuelves al almacén a por los sacos de cal: retrocede 2 casillas." },
+  "cantiere-11": {
+    "text": "Las obras terminan antes de tiempo: ¿cómo lo celebras con el equipo?",
+    "options": ["Cobras la prima de rapidez: recibes 60", "Corres a {space} a firmar un nuevo contrato"]
+  },
+  "cantiere-12": {
+    "text": "Una tubería de agua gotea justo debajo del andamio.",
+    "options": ["Llamas al fontanero de urgencia: pagas 75", "Lo arreglas casa por casa: pagas 25 por cada casa y 80 por cada palacio"]
+  }
+}

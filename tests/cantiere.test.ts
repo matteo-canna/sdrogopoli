@@ -1,6 +1,6 @@
 // Test della regola facoltativa "Imprevisti del Cantiere" (rules.buildCards).
 import { describe, it, expect } from 'vitest';
-import { board, cards, cantiereCards, cantiereCardsEn } from '../src/data';
+import { board, cards, cantiereCards, cantiereCardsEn, cantiereCardsEs } from '../src/data';
 import {
   applyAction,
   chooseBotAction,
@@ -23,9 +23,11 @@ describe('mazzo Imprevisti del Cantiere (rules.buildCards)', () => {
       expect(c.deck).toBe('cantiere');
       expect(c.text.length).toBeGreaterThan(10);
       expect(cantiereCardsEn[c.id]?.text, c.id).toBeTruthy();
+      expect(cantiereCardsEs[c.id]?.text, c.id).toBeTruthy();
       if (c.effect.kind === 'choice') {
         expect(c.effect.options).toHaveLength(2);
         expect(cantiereCardsEn[c.id]?.options).toHaveLength(2);
+        expect(cantiereCardsEs[c.id]?.options).toHaveLength(2);
       }
     }
 

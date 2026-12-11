@@ -1,7 +1,7 @@
 // Tabellone 3D: caselle, pedine animate, case e camera che segue la pedina in movimento.
 import * as THREE from 'three';
 import { board } from '../../data';
-import type { GameState } from '../../engine';
+import { sharesOf, type GameState } from '../../engine';
 import { tokenScale, tokenSlot } from '../tokenLayout';
 import { appearanceOf, playerColor, playerMarks } from '../characters';
 import { createCharacter } from './characters3d';
@@ -10,7 +10,7 @@ import { DICE_SECONDS, Dice3D } from './dice3d';
 import { CameraRig, type CameraMode } from './camera';
 export type { CameraMode } from './camera';
 import { buildBoard } from './tiles';
-import { makeMarker, makeOwnerFlag, makeToken, reactionFor, type TokenView } from './pieces';
+import { makeLandmark, makeMarker, makeOwnerFlag, makeShareBadges, makeToken, reactionFor, type TokenView } from './pieces';
 import { City, makeHotel, makeHouse, skyAt, SKY_STEPS, type SkyMode } from './city';
 import { getStudioEnvMap } from './materials';
 import { motionReduced } from '../motion';
@@ -323,32 +323,54 @@ export class Board3D {
   private updateBuildings(state: GameState): void {
     for (const m of this.ownerMarkers) this.scene.remove(m);
     this.ownerMarkers = [];
+    const seenGroups = new Set<string>();
     board.spaces.forEach((space, i) => {
       const group = this.buildings[i];
       const own = state.ownership[space.id];
-      const key = own ? `${own.owner}-${own.houses}-${own.mortgaged}` : '';
+      const isFirstOfGroup = space.type === 'property' && !seenGroups.has(space.group);
+      if (isFirstOfGroup && space.type === 'property') seenGroups.add(space.group);
+      const lm = isFirstOfGroup && space.type === 'property' ? state.landmarks?.[space.group] : undefined;
+      const holders = isFirstOfGroup && space.type === 'property' ? sharesOf(state, space.group) : [];
+      const key = `${own ? `${own.owner}-${own.houses}-${own.mortgaged}` : ''}|${lm ? `${lm.id}-${lm.owner}` : ''}|${holders.join(',')}`;
       if (group.userData.key === key) return;
       group.userData.key = key;
       group.clear();
-      if (!own) return;
-      // bandierina del proprietario: il suo colore e la sua sigla, così si riconosce anche senza i colori
-      const flag = makeOwnerFlag(playerColor(state.players[own.owner]), playerMarks(state.players)[own.owner], own.mortgaged);
-      // nell'angolo esterno della casella, lontano dalle case
-      flag.position.set(0.3, 0, 0.64);
-      this.placeOnBand(flag, i);
-      group.add(flag);
-      if (own.houses === 5) {
-        const hotel = makeHotel(playerColor(state.players[own.owner]));
-        this.placeOnBand(hotel, i);
-        group.add(hotel);
-      } else {
-        for (let h = 0; h < own.houses; h++) {
-          // case di forme diverse, con un dettaglio del colore del proprietario
-          const house = makeHouse(i + h, playerColor(state.players[own.owner]));
-          house.position.set(-0.33 + h * 0.22, 0, 0);
-          this.placeOnBand(house, i);
-          group.add(house);
+      if (own) {
+        // bandierina del proprietario: il suo colore e la sua sigla, così si riconosce anche senza i colori
+        const flag = makeOwnerFlag(playerColor(state.players[own.owner]), playerMarks(state.players)[own.owner], own.mortgaged);
+        // nell'angolo esterno della casella, lontano dalle case
+        flag.position.set(0.3, 0, 0.64);
+        this.placeOnBand(flag, i);
+        group.add(flag);
+        if (own.houses === 5) {
+          const hotel = makeHotel(playerColor(state.players[own.owner]));
+          this.placeOnBand(hotel, i);
+          group.add(hotel);
+        } else {
+          for (let h = 0; h < own.houses; h++) {
+            // case di forme diverse, con un dettaglio del colore del proprietario
+            const house = makeHouse(i + h, playerColor(state.players[own.owner]));
+            house.position.set(-0.33 + h * 0.22, 0, 0);
+            this.placeOnBand(house, i);
+            group.add(house);
+          }
         }
+      }
+      if (lm) {
+        const owner = state.players[lm.owner];
+        if (owner) {
+          const monument = makeLandmark(lm.id, playerColor(owner));
+          monument.position.set(-0.24, 0, 0.34);
+          this.placeOnBand(monument, i);
+          group.add(monument);
+        }
+      }
+      if (holders.length > 0) {
+        const badgeColors = holders.map((h) => playerColor(state.players[h] ?? state.players[0]));
+        const badges = makeShareBadges(badgeColors);
+        badges.position.set(-0.2, 0, 0.64);
+        this.placeOnBand(badges, i);
+        group.add(badges);
       }
     });
   }

@@ -139,17 +139,20 @@ describe('invarianti con partite casuali', () => {
     }
   }, 15000);
 
-  // Bug nel motore (src/engine/rules.ts, doRoll): sul seme 48, alla mossa 419 (azione "roll"),
-  // Bot 1 fallisce il terzo tentativo in Caserma, paga la multa di 50 andando in negativo (-46),
-  // ma il motore lo sposta comunque su una casella libera ed entra in fase "buy" con soldi negativi
-  // invece di gestire prima il debito.
-  it.fails('bug noto (seme 48, mossa 419): multa del 3° turno in Caserma porta in fase buy con soldi negativi', () => {
+  // Bug #1 risolto (seme 48, mossa 419): la multa forzata al 3° tentativo in Caserma gestisce il debito senza entrare in buy con soldi negativi.
+  it('seme 48 rispetta tutte le invarianti dopo la correzione della multa del 3° turno in Caserma', () => {
     playAndAssert('citta', {}, 48);
   });
 
   it('20 partite a 4 computer su Valle Stretta rispettano tutte le invarianti', () => {
     for (let seed = 101; seed <= 120; seed++) {
       playAndAssert('valle', {}, seed);
+    }
+  }, 15000);
+
+  it('20 partite a 4 computer su Isola dei Venti rispettano tutte le invarianti', () => {
+    for (let seed = 301; seed <= 320; seed++) {
+      playAndAssert('isola', {}, seed);
     }
   }, 15000);
 
@@ -160,9 +163,14 @@ describe('invarianti con partite casuali', () => {
       shares: true,
       landmarks: true,
       teams: true,
+      loans: true,
+      secretAuctions: true,
+      heroes: true,
+      fastAuctions: true,
+      buildCards: true,
     };
     for (let seed = 201; seed <= 220; seed++) {
       playAndAssert('citta', extraRules, seed);
     }
-  }, 15000);
+  }, 20000);
 });

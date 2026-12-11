@@ -2,7 +2,7 @@
 // la lingua e si compongono le frasi con i loro valori ({name}, {amount}, ...).
 // I nomi delle vie e dei quartieri sono nomi propri della città e restano in italiano; le altre
 // caselle (Partenza, Caserma, fermate...) e le carte hanno la traduzione in src/data/*.en.json e *.es.json.
-import { BOARDS, board, cards, currentChoice } from '../data';
+import { BOARDS, board, cantiereCards, cantiereCardsEn, cantiereCardsEs, cards, currentChoice } from '../data';
 import cardsEn from '../data/cards.en.json';
 import cardsEs from '../data/cards.es.json';
 import { it, type MsgKey } from './it';
@@ -24,11 +24,12 @@ export interface Message {
   p?: Params;
 }
 
+const ALL_CARDS = [...cards.cards, ...cantiereCards.cards];
 const CATALOGS: Record<Lang, Record<MsgKey, string>> = { it, en, es };
 const CARD_TEXT: Record<Lang, Record<string, { text: string; options?: string[] }>> = {
-  it: Object.fromEntries(cards.cards.map((c) => [c.id, { text: c.text, options: c.effect.kind === 'choice' ? c.effect.options.map((o) => o.label) : undefined }])),
-  en: cardsEn as Record<string, { text: string; options?: string[] }>,
-  es: cardsEs as Record<string, { text: string; options?: string[] }>,
+  it: Object.fromEntries(ALL_CARDS.map((c) => [c.id, { text: c.text, options: c.effect.kind === 'choice' ? c.effect.options.map((o) => o.label) : undefined }])),
+  en: { ...(cardsEn as Record<string, { text: string; options?: string[] }>), ...cantiereCardsEn },
+  es: { ...(cardsEs as Record<string, { text: string; options?: string[] }>), ...cantiereCardsEs },
 };
 
 let current: Lang = 'it';
@@ -64,7 +65,13 @@ const GROUP_NAMES: Record<string, string> = Object.fromEntries(BOARDS.flatMap((b
 
 // Il ruolo a cui punta una carta ("lusso") diventa la casella del tabellone in uso.
 const CARD_TARGET: Record<string, string> = Object.fromEntries(
-  cards.cards.flatMap((c) => (c.effect.kind === 'moveTo' ? [[c.id, c.effect.space]] : [])),
+  ALL_CARDS.flatMap((c) => {
+    if (c.effect.kind === 'moveTo') return [[c.id, c.effect.space]];
+    if (c.effect.kind === 'choice') {
+      return c.effect.options.flatMap((o, i) => (o.effect.kind === 'moveTo' ? [[`${c.id}#${i}`, o.effect.space]] : []));
+    }
+    return [];
+  }),
 );
 
 export function spaceName(spaceId: string, lang: Lang = current): string {
@@ -91,6 +98,7 @@ export function boardTitle(id: string, data?: { title?: string }, lang: Lang = c
 }
 
 export function deckName(deck: string, lang: Lang = current): string {
+  if (deck === 'cantiere') return format(lang, 'deck.cantiere');
   return format(lang, deck === 'sorte' ? 'deck.sorte' : 'deck.quartiere');
 }
 
@@ -103,7 +111,10 @@ export function cardText(cardId: string, lang: Lang = current): string {
 }
 
 export function cardOption(cardId: string, option: number, lang: Lang = current): string {
-  return CARD_TEXT[lang][cardId]?.options?.[option] ?? CARD_TEXT.it[cardId]?.options?.[option] ?? String(option + 1);
+  const raw = CARD_TEXT[lang][cardId]?.options?.[option] ?? CARD_TEXT.it[cardId]?.options?.[option] ?? String(option + 1);
+  if (!raw.includes('{space}')) return raw;
+  const role = CARD_TARGET[`${cardId}#${option}`];
+  return role ? raw.replace('{space}', spaceName(board.targets?.[role] ?? role, lang)) : raw;
 }
 
 // Valori con un significato: {space} è l'id di una casella, {group} di un quartiere,
