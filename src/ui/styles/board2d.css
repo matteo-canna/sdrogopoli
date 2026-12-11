@@ -38,8 +38,14 @@
 .pawns.crowd .pawn + .pawn { margin-left: calc(var(--size) * -0.55); }
 .pawn.now { position: relative; z-index: 1; box-shadow: 0 0 0 2px var(--ink), 0 1px 4px rgba(0, 0, 0, 0.5); animation: pawn-now 1.4s ease-in-out infinite; }
 @keyframes pawn-now { 50% { transform: translateY(-3px); } }
-/* nelle caselle dei lati la pedina non copre il nome */
-.space.left .pawns, .space.right .pawns { bottom: 3%; }
+/* la pedina sta sul bordo interno della casella e sporge verso il centro: così non copre il nome né il prezzo */
+.space:has(.pawns) { overflow: visible; z-index: 4; }
+.space .pawns { z-index: 3; }
+.space.bottom .pawns { bottom: auto; top: 0; transform: translateY(-58%); }
+.space.top .pawns { bottom: 0; transform: translateY(58%); }
+.space.left .pawns { left: auto; right: 0; bottom: 50%; width: max-content; transform: translate(52%, 50%); }
+.space.right .pawns { right: auto; left: 0; bottom: 50%; width: max-content; transform: translate(-52%, 50%); }
+.space.corner .pawns { top: 2%; bottom: auto; } /* negli angoli copre l'icona, non il nome */
 
 /* centro del tavolo */
 .table-turn { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.1em; }

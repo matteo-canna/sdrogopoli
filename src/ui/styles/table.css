@@ -101,7 +101,7 @@ body:has(.game) { background: #0c2619; background-image: var(--tbl-felt); backgr
   overflow-x: auto;
   scrollbar-width: none;
 }
-.game .view-buttons.overlay button { border-radius: 8px; white-space: nowrap; font-weight: 700; color: #f7f1e3; }
+.game .view-buttons.overlay button { flex-shrink: 0; border-radius: 8px; white-space: nowrap; font-weight: 700; color: #f7f1e3; }
 .game .view-buttons.overlay button:hover { background: rgba(224, 182, 84, 0.22); color: #fffdf5; }
 .game3d .stage { border: 2px solid #1e130c; box-shadow: 0 0 0 1.5px var(--tbl-brass-soft), 0 24px 54px rgba(0, 0, 0, 0.54); }
 @media (max-width: 1600px) { .game3d .view-buttons.overlay .lbl { display: none; } .game3d .view-buttons.overlay button { min-width: 44px; font-size: 1.05rem; } }

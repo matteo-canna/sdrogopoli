@@ -1008,7 +1008,13 @@ export class City {
     const g = new THREE.Group();
     g.position.set(artX(px), this.gy(px, py, 0.2) - 0.02, artX(py));
     g.rotation.y = turn;
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.7, 18), makeLitFacade('#f3ece0', '#5c4632', 3, 3, true, 61, 'stone'));
+    // torre a calce bianca con due finestrelle (come quelle dipinte)
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.7, 18), new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.85 }));
+    for (const wy of [0.32, 0.52]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.03), DARK_IRON);
+      win.position.set(0, wy, 0.2 - (wy - 0.32) * 0.1);
+      g.add(win);
+    }
     tower.position.y = 0.37;
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.22, 18), roofs.terracottaDark);
     cap.position.y = 0.83;

@@ -694,6 +694,12 @@ function settingsButton(): string {
   return `<button data-action="settings" aria-label="${t('settings.title')}" title="${t('settings.hint')}">⚙️<span class="lbl"> ${t('settings.title')}</span></button>`;
 }
 
+// "📊 Panoramica" → icona sempre visibile, parola nascosta quando la barra è stretta (come gli altri pulsanti)
+function iconLabel(text: string): string {
+  const i = text.indexOf(' ');
+  return i < 0 ? text : `${text.slice(0, i)}<span class="lbl"> ${text.slice(i + 1)}</span>`;
+}
+
 function viewButtons(): string {
   const cam = viewMode === '3d'
     ? `<button data-action="camera" aria-label="${cameraMode === 'follow' ? t('tools.overview') : t('tools.follow')}">${cameraMode === 'follow' ? `🗺️<span class="lbl"> ${t('tools.overview')}</span>` : `🎥<span class="lbl"> ${t('tools.follow')}</span>`}</button>`
@@ -708,8 +714,8 @@ function viewButtons(): string {
     : '';
   const speedLabel = t(`speed.${speed.id}` as MsgKey);
   const speedBtn = `<button data-action="speed" aria-label="${t('tools.speed', { label: speedLabel })}" title="${t('tools.speed', { label: speedLabel })}">${speed.icon}<span class="lbl"> ${speedLabel}</span></button>`;
-  const overviewBtn = `<button data-action="openOverview" aria-label="${t('overview.title')}" title="${t('overview.title')}">${t('overview.button')}</button>`;
-  const shortcutsBtn = `<button data-action="openShortcuts" aria-label="${t('shortcuts.title')}" title="${t('shortcuts.title')}">${t('shortcuts.button')}</button>`;
+  const overviewBtn = `<button data-action="openOverview" aria-label="${t('overview.title')}" title="${t('overview.title')}">${iconLabel(t('overview.button'))}</button>`;
+  const shortcutsBtn = `<button data-action="openShortcuts" aria-label="${t('shortcuts.title')}" title="${t('shortcuts.title')}">${iconLabel(t('shortcuts.button'))}</button>`;
   return cam + sky + toggle + speedBtn + overviewBtn + shortcutsBtn + soundButtons() + settingsButton();
 }
 
