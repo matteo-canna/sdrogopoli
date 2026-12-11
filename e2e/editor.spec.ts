@@ -1,4 +1,4 @@
-// Editor di tabelloni: si parte da Valle Stretta, si cambiano nome, una via, un colore e un prezzo,
+// Editor di tabelloni: si parte dal Passo Alpino, si cambiano nome, una via, un colore e un prezzo,
 // si salva, si gioca; poi il link porta lo stesso tabellone in un browser che non ce l'ha.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -13,11 +13,11 @@ test('crea, gioca e condividi un tabellone', async ({ page, browser }, info) => 
   await page.click('[data-board-editor]');
   const ed = page.locator('dialog.board-editor');
   await expect(ed).toBeVisible();
-  await ed.locator('[data-be-base]').selectOption('valle');
+  await ed.locator('[data-be-base]').selectOption('alpi');
   await expect(ed.locator('.be-ok')).toBeVisible();
 
   // un nome non valido blocca il salvataggio e lo dice
-  const via = ed.locator('[data-space-name="v-pineta-1"]');
+  const via = ed.locator('[data-space-name="al-alpeggio-1"]');
   await via.fill('<b>');
   await expect(ed.locator('.be-errors')).toContainText('casella 2 ');
   await expect(via).toHaveAttribute('aria-invalid', 'true');
@@ -26,8 +26,8 @@ test('crea, gioca e condividi un tabellone', async ({ page, browser }, info) => 
   await via.fill('Via dei Ciliegi');
   await ed.locator('input[name=title]').fill('Paese di Prova');
   await ed.locator('input[name=money]').fill('1200');
-  await ed.locator('[data-group-color="pineta"]').fill('#123456');
-  await ed.locator('[data-space-price="v-pineta-1"]').fill('100');
+  await ed.locator('[data-group-color="alpeggio"]').fill('#123456');
+  await ed.locator('[data-space-price="al-alpeggio-1"]').fill('100');
   await expect(ed.locator('.be-ok')).toBeVisible();
   await ed.locator('[data-be-save]').click();
   await expect(ed.locator('.be-status')).toContainText('Paese di Prova');
@@ -52,13 +52,13 @@ test('crea, gioca e condividi un tabellone', async ({ page, browser }, info) => 
   // si gioca sul tabellone nuovo, coi nomi nuovi
   await page.click('#setup-form button[type=submit]');
   await page.locator('.game').waitFor();
-  await expect(page.locator('.board [data-space="v-pineta-1"]')).toContainText('Via dei Ciliegi');
-  await expect(page.locator('.board [data-space]')).toHaveCount(28);
+  await expect(page.locator('.board [data-space="al-alpeggio-1"]')).toContainText('Via dei Ciliegi');
+  await expect(page.locator('.board [data-space]')).toHaveCount(40);
   for (let i = 0; i < 10; i++) await giocaUnPasso(page);
   // ricaricando, la partita riprende sullo stesso tabellone
   await page.reload();
   await page.locator('[data-resume]').click();
-  await expect(page.locator('.board [data-space="v-pineta-1"]')).toContainText('Via dei Ciliegi');
+  await expect(page.locator('.board [data-space="al-alpeggio-1"]')).toContainText('Via dei Ciliegi');
   expect(errori).toEqual([]);
 
   // un altro browser, senza niente salvato, apre il link

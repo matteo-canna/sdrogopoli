@@ -5,7 +5,8 @@
 //   e due pedine che lo percorrono.
 // Tutto è disegnato nel codice (niente file), i colori sono quelli dei quartieri, si muove solo con
 // transform/opacity e si ferma con il movimento ridotto (regola generale in base.css).
-import { board } from '../data';
+import { board, currentBoard } from '../data';
+import { boardArt } from './boardArt';
 
 export const BACKGROUNDS = ['tavolo', 'tabellone'] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
@@ -100,14 +101,17 @@ function boardSvg(): string {
   const pawns = [[3, colors[3 % colors.length]], [14, CRIMSON], [24, colors[4 % colors.length]], [33, GOLD]]
     .map(([i, c]) => { const r = spaceRect(i as number); return pawnSvg(c as string, r.x + r.w / 2, r.y + r.h / 2 + 4, 16); })
     .join('');
+  // sui tabelloni illustrati il centro è il disegno, che ha già i suoi mazzi di carte
+  const art = boardArt(currentBoard());
+  const decks = `<g transform="translate(300 290) rotate(-12)"><rect width="150" height="104" rx="10" fill="#f08c6c" stroke="${INK}" stroke-width="4"/><rect x="8" y="8" width="134" height="88" rx="6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/><text x="75" y="70" text-anchor="middle" font-size="54" font-weight="900" fill="#fff" font-family="${FONT}">?</text></g>
+    <g transform="translate(560 610) rotate(-12)"><rect width="150" height="104" rx="10" fill="#138a8a" stroke="${INK}" stroke-width="4"/><rect x="8" y="8" width="134" height="88" rx="6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/><text x="75" y="70" text-anchor="middle" font-size="54" font-weight="900" fill="#fff" font-family="${FONT}">!</text></g>`;
   return `<svg viewBox="0 0 1000 1000">
     <rect x="-14" y="-14" width="1028" height="1028" rx="18" fill="${INK}"/>
     <rect width="1000" height="1000" fill="#e9dfbf"/>
     <rect x="${C}" y="${C}" width="${1000 - 2 * C}" height="${1000 - 2 * C}" fill="#efe5c6"/>
-    <path d="M${C} ${C} L${1000 - C} ${1000 - C} M${1000 - C} ${C} L${C} ${1000 - C}" stroke="rgba(31,36,33,.06)" stroke-width="2"/>
+    ${art ? `<image href="${art}" x="${C}" y="${C}" width="${1000 - 2 * C}" height="${1000 - 2 * C}" preserveAspectRatio="xMidYMid slice"/>` : `<path d="M${C} ${C} L${1000 - C} ${1000 - C} M${1000 - C} ${C} L${C} ${1000 - C}" stroke="rgba(31,36,33,.06)" stroke-width="2"/>`}
     ${spaces}${houses}
-    <g transform="translate(300 290) rotate(-12)"><rect width="150" height="104" rx="10" fill="#f08c6c" stroke="${INK}" stroke-width="4"/><rect x="8" y="8" width="134" height="88" rx="6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/><text x="75" y="70" text-anchor="middle" font-size="54" font-weight="900" fill="#fff" font-family="${FONT}">?</text></g>
-    <g transform="translate(560 610) rotate(-12)"><rect width="150" height="104" rx="10" fill="#138a8a" stroke="${INK}" stroke-width="4"/><rect x="8" y="8" width="134" height="88" rx="6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/><text x="75" y="70" text-anchor="middle" font-size="54" font-weight="900" fill="#fff" font-family="${FONT}">!</text></g>
+    ${art ? '' : decks}
     <g transform="translate(500 500) rotate(-12)"><rect x="-230" y="-52" width="460" height="104" rx="16" fill="${CRIMSON}" stroke="${INK}" stroke-width="5"/><rect x="-218" y="-40" width="436" height="80" rx="10" fill="none" stroke="${GOLD}" stroke-width="4"/><text y="22" text-anchor="middle" font-size="62" font-weight="900" fill="#fff" letter-spacing="3" font-family="${FONT}">GIOCO FOLLE!</text></g>
     ${pawns}
   </svg>`;

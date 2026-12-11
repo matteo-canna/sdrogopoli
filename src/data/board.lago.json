@@ -1,0 +1,574 @@
+{
+  "currency": {
+    "name": "foulbuck",
+    "plural": "foulbucks",
+    "symbol": "Ƒ"
+  },
+  "startingMoney": 1500,
+  "targets": {
+    "partenza": "lg-partenza",
+    "lusso": "lg-grandhotel-2",
+    "studio": "lg-passeggiata-3"
+  },
+  "groups": [
+    {
+      "id": "pescatori",
+      "name": "Borgo dei Pescatori",
+      "color": "#4a5563"
+    },
+    {
+      "id": "darsena",
+      "name": "Darsena",
+      "color": "#9a5b33"
+    },
+    {
+      "id": "bancarelle",
+      "name": "Mercato",
+      "color": "#138a8a"
+    },
+    {
+      "id": "borgoantico",
+      "name": "Borgo Antico",
+      "color": "#3a5fcd"
+    },
+    {
+      "id": "passeggiata",
+      "name": "Lungolago",
+      "color": "#b28dd6"
+    },
+    {
+      "id": "riviera",
+      "name": "Riviera",
+      "color": "#f08c6c"
+    },
+    {
+      "id": "castello",
+      "name": "Colle del Castello",
+      "color": "#e3b23c"
+    },
+    {
+      "id": "grandhotel",
+      "name": "Grand Hotel",
+      "color": "#6fd1b0"
+    }
+  ],
+  "spaces": [
+    {
+      "type": "start",
+      "id": "lg-partenza",
+      "name": "Partenza: Imbarcadero",
+      "salary": 200
+    },
+    {
+      "type": "property",
+      "id": "lg-pescatori-1",
+      "name": "Vicolo delle Reti",
+      "group": "pescatori",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [
+        2,
+        13,
+        40,
+        105,
+        145,
+        180
+      ],
+      "mortgage": 30
+    },
+    {
+      "type": "card",
+      "id": "lg-quartiere-1",
+      "name": "Voci del Lago",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "lg-pescatori-2",
+      "name": "Calata del Pesce Persico",
+      "group": "pescatori",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [
+        4,
+        25,
+        80,
+        210,
+        285,
+        365
+      ],
+      "mortgage": 30
+    },
+    {
+      "type": "tax",
+      "id": "lg-tassa-1",
+      "name": "Tassa di Approdo",
+      "amount": 200
+    },
+    {
+      "type": "station",
+      "id": "lg-fermata-nord",
+      "name": "Stazione Ferroviaria",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "lg-darsena-1",
+      "name": "Pontile delle Barche",
+      "group": "darsena",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [
+        6,
+        40,
+        115,
+        310,
+        430,
+        545
+      ],
+      "mortgage": 50
+    },
+    {
+      "type": "card",
+      "id": "lg-sorte-1",
+      "name": "Carte del Destino",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "lg-darsena-2",
+      "name": "Rimessa dei Gozzi",
+      "group": "darsena",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [
+        6,
+        40,
+        115,
+        310,
+        430,
+        545
+      ],
+      "mortgage": 50
+    },
+    {
+      "type": "property",
+      "id": "lg-darsena-3",
+      "name": "Cantiere Nautico",
+      "group": "darsena",
+      "price": 120,
+      "housePrice": 50,
+      "rent": [
+        8,
+        50,
+        155,
+        415,
+        570,
+        730
+      ],
+      "mortgage": 60
+    },
+    {
+      "type": "jail",
+      "id": "lg-caserma",
+      "name": "Capitaneria (solo in visita)"
+    },
+    {
+      "type": "property",
+      "id": "lg-bancarelle-1",
+      "name": "Panetteria del Porto",
+      "group": "bancarelle",
+      "price": 140,
+      "housePrice": 100,
+      "rent": [
+        10,
+        65,
+        195,
+        520,
+        715,
+        910
+      ],
+      "mortgage": 70
+    },
+    {
+      "type": "utility",
+      "id": "lg-acquedotto",
+      "name": "Fontana dell'Acquedotto",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [
+        4,
+        10
+      ]
+    },
+    {
+      "type": "property",
+      "id": "lg-bancarelle-2",
+      "name": "Piazza del Mercato",
+      "group": "bancarelle",
+      "price": 140,
+      "housePrice": 100,
+      "rent": [
+        10,
+        65,
+        195,
+        520,
+        715,
+        910
+      ],
+      "mortgage": 70
+    },
+    {
+      "type": "property",
+      "id": "lg-bancarelle-3",
+      "name": "Bottega delle Spezie",
+      "group": "bancarelle",
+      "price": 160,
+      "housePrice": 100,
+      "rent": [
+        12,
+        80,
+        235,
+        625,
+        860,
+        1090
+      ],
+      "mortgage": 80
+    },
+    {
+      "type": "station",
+      "id": "lg-fermata-est",
+      "name": "Funicolare del Castello",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "lg-borgoantico-1",
+      "name": "Vicolo del Campanile",
+      "group": "borgoantico",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [
+        14,
+        90,
+        275,
+        730,
+        1000,
+        1275
+      ],
+      "mortgage": 90
+    },
+    {
+      "type": "card",
+      "id": "lg-quartiere-2",
+      "name": "Voci del Lago",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "lg-borgoantico-2",
+      "name": "Corte della Torre",
+      "group": "borgoantico",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [
+        14,
+        90,
+        275,
+        730,
+        1000,
+        1275
+      ],
+      "mortgage": 90
+    },
+    {
+      "type": "property",
+      "id": "lg-borgoantico-3",
+      "name": "Salita della Chiesa",
+      "group": "borgoantico",
+      "price": 200,
+      "housePrice": 100,
+      "rent": [
+        16,
+        105,
+        310,
+        830,
+        1145,
+        1455
+      ],
+      "mortgage": 100
+    },
+    {
+      "type": "free",
+      "id": "lg-panchina",
+      "name": "Belvedere Panoramico"
+    },
+    {
+      "type": "property",
+      "id": "lg-passeggiata-1",
+      "name": "Passeggiata dei Cigni",
+      "group": "passeggiata",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [
+        18,
+        115,
+        350,
+        935,
+        1285,
+        1640
+      ],
+      "mortgage": 110
+    },
+    {
+      "type": "card",
+      "id": "lg-sorte-2",
+      "name": "Carte del Destino",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "lg-passeggiata-2",
+      "name": "Caffè degli Ombrellini",
+      "group": "passeggiata",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [
+        18,
+        115,
+        350,
+        935,
+        1285,
+        1640
+      ],
+      "mortgage": 110
+    },
+    {
+      "type": "property",
+      "id": "lg-passeggiata-3",
+      "name": "Giardino delle Rose",
+      "group": "passeggiata",
+      "price": 240,
+      "housePrice": 150,
+      "rent": [
+        20,
+        130,
+        390,
+        1040,
+        1430,
+        1820
+      ],
+      "mortgage": 120
+    },
+    {
+      "type": "station",
+      "id": "lg-fermata-sud",
+      "name": "Battello a Vapore",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "lg-riviera-1",
+      "name": "Villa delle Camelie",
+      "group": "riviera",
+      "price": 260,
+      "housePrice": 130,
+      "rent": [
+        22,
+        170,
+        515,
+        1370,
+        1885,
+        2405
+      ],
+      "mortgage": 130
+    },
+    {
+      "type": "property",
+      "id": "lg-riviera-2",
+      "name": "Approdo della Vela",
+      "group": "riviera",
+      "price": 260,
+      "housePrice": 130,
+      "rent": [
+        22,
+        170,
+        515,
+        1370,
+        1885,
+        2405
+      ],
+      "mortgage": 130
+    },
+    {
+      "type": "utility",
+      "id": "lg-centrale",
+      "name": "Lanterne del Lungolago",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [
+        4,
+        10
+      ]
+    },
+    {
+      "type": "property",
+      "id": "lg-riviera-3",
+      "name": "Pontile delle Ninfee",
+      "group": "riviera",
+      "price": 280,
+      "housePrice": 130,
+      "rent": [
+        24,
+        190,
+        560,
+        1495,
+        2060,
+        2620
+      ],
+      "mortgage": 140
+    },
+    {
+      "type": "goToJail",
+      "id": "lg-vai-in-caserma",
+      "name": "Ordine di Sbarco"
+    },
+    {
+      "type": "property",
+      "id": "lg-castello-1",
+      "name": "Terrazze dei Vigneti",
+      "group": "castello",
+      "price": 300,
+      "housePrice": 160,
+      "rent": [
+        28,
+        230,
+        680,
+        1820,
+        2500,
+        3185
+      ],
+      "mortgage": 150
+    },
+    {
+      "type": "property",
+      "id": "lg-castello-2",
+      "name": "Cantina del Lago",
+      "group": "castello",
+      "price": 300,
+      "housePrice": 160,
+      "rent": [
+        28,
+        230,
+        680,
+        1820,
+        2500,
+        3185
+      ],
+      "mortgage": 150
+    },
+    {
+      "type": "card",
+      "id": "lg-quartiere-3",
+      "name": "Voci del Lago",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "lg-castello-3",
+      "name": "Bastioni del Castello",
+      "group": "castello",
+      "price": 320,
+      "housePrice": 160,
+      "rent": [
+        30,
+        245,
+        730,
+        1950,
+        2680,
+        3410
+      ],
+      "mortgage": 160
+    },
+    {
+      "type": "station",
+      "id": "lg-fermata-ovest",
+      "name": "Imbarcadero Storico",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "card",
+      "id": "lg-sorte-3",
+      "name": "Carte del Destino",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "lg-grandhotel-1",
+      "name": "Lido Elegante",
+      "group": "grandhotel",
+      "price": 350,
+      "housePrice": 200,
+      "rent": [
+        32,
+        175,
+        535,
+        1415,
+        1945,
+        2475
+      ],
+      "mortgage": 175
+    },
+    {
+      "type": "tax",
+      "id": "lg-tassa-2",
+      "name": "Multa per Schiamazzi sul Lungolago",
+      "amount": 100
+    },
+    {
+      "type": "property",
+      "id": "lg-grandhotel-2",
+      "name": "Grand Hotel del Lago",
+      "group": "grandhotel",
+      "price": 400,
+      "housePrice": 200,
+      "rent": [
+        44,
+        240,
+        730,
+        1945,
+        2670,
+        3405
+      ],
+      "mortgage": 200
+    }
+  ]
+}

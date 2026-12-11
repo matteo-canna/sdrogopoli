@@ -1,0 +1,574 @@
+{
+  "currency": {
+    "name": "foulbuck",
+    "plural": "foulbucks",
+    "symbol": "Ƒ"
+  },
+  "startingMoney": 1500,
+  "targets": {
+    "partenza": "al-partenza",
+    "lusso": "al-cima-2",
+    "studio": "al-cascate-3"
+  },
+  "groups": [
+    {
+      "id": "alpeggio",
+      "name": "Alpeggio",
+      "color": "#8fae4a"
+    },
+    {
+      "id": "bosco",
+      "name": "Bosco",
+      "color": "#2e6b4f"
+    },
+    {
+      "id": "cunicoli",
+      "name": "Vecchia Miniera",
+      "color": "#5b4a6e"
+    },
+    {
+      "id": "malga",
+      "name": "Malga",
+      "color": "#c9a66b"
+    },
+    {
+      "id": "cascate",
+      "name": "Cascate",
+      "color": "#3a8fb7"
+    },
+    {
+      "id": "chalet",
+      "name": "Borgata",
+      "color": "#a0522d"
+    },
+    {
+      "id": "laghi",
+      "name": "Laghi Alti",
+      "color": "#5ec4c9"
+    },
+    {
+      "id": "cima",
+      "name": "Vetta",
+      "color": "#b8c4d6"
+    }
+  ],
+  "spaces": [
+    {
+      "type": "start",
+      "id": "al-partenza",
+      "name": "Partenza: Passo Alpino",
+      "salary": 200
+    },
+    {
+      "type": "property",
+      "id": "al-alpeggio-1",
+      "name": "Apiario del Prato",
+      "group": "alpeggio",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [
+        2,
+        13,
+        40,
+        105,
+        145,
+        180
+      ],
+      "mortgage": 30
+    },
+    {
+      "type": "card",
+      "id": "al-quartiere-1",
+      "name": "Voci del Rifugio",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "al-alpeggio-2",
+      "name": "Baita del Casaro",
+      "group": "alpeggio",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [
+        4,
+        25,
+        80,
+        210,
+        285,
+        365
+      ],
+      "mortgage": 30
+    },
+    {
+      "type": "tax",
+      "id": "al-tassa-1",
+      "name": "Pedaggio del Passo",
+      "amount": 200
+    },
+    {
+      "type": "station",
+      "id": "al-fermata-nord",
+      "name": "Funivia del Ghiacciaio",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "al-bosco-1",
+      "name": "Sentiero dei Mirtilli",
+      "group": "bosco",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [
+        6,
+        40,
+        115,
+        310,
+        430,
+        545
+      ],
+      "mortgage": 50
+    },
+    {
+      "type": "card",
+      "id": "al-sorte-1",
+      "name": "Lanterna della Sorte",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "al-bosco-2",
+      "name": "Orto delle Erbe di Montagna",
+      "group": "bosco",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [
+        6,
+        40,
+        115,
+        310,
+        430,
+        545
+      ],
+      "mortgage": 50
+    },
+    {
+      "type": "property",
+      "id": "al-bosco-3",
+      "name": "Segheria del Bosco",
+      "group": "bosco",
+      "price": 120,
+      "housePrice": 50,
+      "rent": [
+        8,
+        50,
+        155,
+        415,
+        570,
+        730
+      ],
+      "mortgage": 60
+    },
+    {
+      "type": "jail",
+      "id": "al-caserma",
+      "name": "Rifugio di Sosta (solo in visita)"
+    },
+    {
+      "type": "property",
+      "id": "al-cunicoli-1",
+      "name": "Galleria della Vecchia Miniera",
+      "group": "cunicoli",
+      "price": 140,
+      "housePrice": 100,
+      "rent": [
+        10,
+        65,
+        195,
+        520,
+        715,
+        910
+      ],
+      "mortgage": 70
+    },
+    {
+      "type": "utility",
+      "id": "al-acquedotto",
+      "name": "Mulino ad Acqua",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [
+        4,
+        10
+      ]
+    },
+    {
+      "type": "property",
+      "id": "al-cunicoli-2",
+      "name": "Forgia del Fabbro",
+      "group": "cunicoli",
+      "price": 140,
+      "housePrice": 100,
+      "rent": [
+        10,
+        65,
+        195,
+        520,
+        715,
+        910
+      ],
+      "mortgage": 70
+    },
+    {
+      "type": "property",
+      "id": "al-cunicoli-3",
+      "name": "Carrello del Minatore",
+      "group": "cunicoli",
+      "price": 160,
+      "housePrice": 100,
+      "rent": [
+        12,
+        80,
+        235,
+        625,
+        860,
+        1090
+      ],
+      "mortgage": 80
+    },
+    {
+      "type": "station",
+      "id": "al-fermata-est",
+      "name": "Trenino a Cremagliera",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "al-malga-1",
+      "name": "Caseificio della Malga",
+      "group": "malga",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [
+        14,
+        90,
+        275,
+        730,
+        1000,
+        1275
+      ],
+      "mortgage": 90
+    },
+    {
+      "type": "card",
+      "id": "al-quartiere-2",
+      "name": "Voci del Rifugio",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "al-malga-2",
+      "name": "Fienile delle Mucche",
+      "group": "malga",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [
+        14,
+        90,
+        275,
+        730,
+        1000,
+        1275
+      ],
+      "mortgage": 90
+    },
+    {
+      "type": "property",
+      "id": "al-malga-3",
+      "name": "Mulino del Torrente",
+      "group": "malga",
+      "price": 200,
+      "housePrice": 100,
+      "rent": [
+        16,
+        105,
+        310,
+        830,
+        1145,
+        1455
+      ],
+      "mortgage": 100
+    },
+    {
+      "type": "free",
+      "id": "al-panchina",
+      "name": "Camping del Sole"
+    },
+    {
+      "type": "property",
+      "id": "al-cascate-1",
+      "name": "Ponte delle Cascate",
+      "group": "cascate",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [
+        18,
+        115,
+        350,
+        935,
+        1285,
+        1640
+      ],
+      "mortgage": 110
+    },
+    {
+      "type": "card",
+      "id": "al-sorte-2",
+      "name": "Lanterna della Sorte",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "al-cascate-2",
+      "name": "Sorgente Termale",
+      "group": "cascate",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [
+        18,
+        115,
+        350,
+        935,
+        1285,
+        1640
+      ],
+      "mortgage": 110
+    },
+    {
+      "type": "property",
+      "id": "al-cascate-3",
+      "name": "Laghetto della Trota",
+      "group": "cascate",
+      "price": 240,
+      "housePrice": 150,
+      "rent": [
+        20,
+        130,
+        390,
+        1040,
+        1430,
+        1820
+      ],
+      "mortgage": 120
+    },
+    {
+      "type": "station",
+      "id": "al-fermata-sud",
+      "name": "Seggiovia delle Marmotte",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "al-chalet-1",
+      "name": "Chalet degli Abeti",
+      "group": "chalet",
+      "price": 260,
+      "housePrice": 130,
+      "rent": [
+        22,
+        170,
+        515,
+        1370,
+        1885,
+        2405
+      ],
+      "mortgage": 130
+    },
+    {
+      "type": "property",
+      "id": "al-chalet-2",
+      "name": "Piazzetta della Fontana",
+      "group": "chalet",
+      "price": 260,
+      "housePrice": 130,
+      "rent": [
+        22,
+        170,
+        515,
+        1370,
+        1885,
+        2405
+      ],
+      "mortgage": 130
+    },
+    {
+      "type": "utility",
+      "id": "al-centrale",
+      "name": "Centralina della Cascata",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [
+        4,
+        10
+      ]
+    },
+    {
+      "type": "property",
+      "id": "al-chalet-3",
+      "name": "Locanda del Cervo",
+      "group": "chalet",
+      "price": 280,
+      "housePrice": 130,
+      "rent": [
+        24,
+        190,
+        560,
+        1495,
+        2060,
+        2620
+      ],
+      "mortgage": 140
+    },
+    {
+      "type": "goToJail",
+      "id": "al-vai-in-caserma",
+      "name": "Valanga! Deviazione al Rifugio"
+    },
+    {
+      "type": "property",
+      "id": "al-laghi-1",
+      "name": "Lago Smeraldo",
+      "group": "laghi",
+      "price": 300,
+      "housePrice": 160,
+      "rent": [
+        28,
+        230,
+        680,
+        1820,
+        2500,
+        3185
+      ],
+      "mortgage": 150
+    },
+    {
+      "type": "property",
+      "id": "al-laghi-2",
+      "name": "Lago della Luna",
+      "group": "laghi",
+      "price": 300,
+      "housePrice": 160,
+      "rent": [
+        28,
+        230,
+        680,
+        1820,
+        2500,
+        3185
+      ],
+      "mortgage": 150
+    },
+    {
+      "type": "card",
+      "id": "al-quartiere-3",
+      "name": "Voci del Rifugio",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "al-laghi-3",
+      "name": "Prato delle Stelle Alpine",
+      "group": "laghi",
+      "price": 320,
+      "housePrice": 160,
+      "rent": [
+        30,
+        245,
+        730,
+        1950,
+        2680,
+        3410
+      ],
+      "mortgage": 160
+    },
+    {
+      "type": "station",
+      "id": "al-fermata-ovest",
+      "name": "Corriera del Passo",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "card",
+      "id": "al-sorte-3",
+      "name": "Lanterna della Sorte",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "al-cima-1",
+      "name": "Pista del Ghiacciaio",
+      "group": "cima",
+      "price": 350,
+      "housePrice": 200,
+      "rent": [
+        32,
+        175,
+        535,
+        1415,
+        1945,
+        2475
+      ],
+      "mortgage": 175
+    },
+    {
+      "type": "tax",
+      "id": "al-tassa-2",
+      "name": "Offerta al Soccorso Alpino",
+      "amount": 100
+    },
+    {
+      "type": "property",
+      "id": "al-cima-2",
+      "name": "Albergo della Vetta",
+      "group": "cima",
+      "price": 400,
+      "housePrice": 200,
+      "rent": [
+        44,
+        240,
+        730,
+        1945,
+        2670,
+        3405
+      ],
+      "mortgage": 200
+    }
+  ]
+}

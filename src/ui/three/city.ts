@@ -446,6 +446,19 @@ function rand(seed: number): () => number {
 export const LAKE = { x: 2.18, z: 2.18, r: 1.28 };
 export const PARK = { x: -2.1, z: -2.1 };
 
+// Tabelloni illustrati: il centro è il disegno (vedi boardArt.ts) e sopra spuntano pochi pezzi 3D
+// messi esattamente sopra quelli dipinti. Le misure sono in pixel dell'illustrazione (1024×1024).
+export const ILLUSTRATED_BOARDS = ['lago', 'alpi', 'venti'] as const;
+function artX(px: number): number {
+  return -4.5 + (px / 1024) * 9;
+}
+
+// Un pezzo che si muove da solo (funivia, trenino…): ogni fotogramma riceve il tempo trascorso.
+interface Mover {
+  obj: THREE.Object3D;
+  step: (time: number) => void;
+}
+
 interface RoadCar {
   mesh: THREE.Group;
   t: number;
@@ -572,6 +585,7 @@ export class City {
   private signBeamMat: THREE.MeshBasicMaterial;
   private boats: THREE.Object3D[] = [];
   private fountainDrops: { mesh: THREE.Mesh; phase: number; angle: number; radius: number }[] = [];
+  private fountainAt = { x: PARK.x, z: PARK.z, y: 0.52 };
   private lighthouseBeam: THREE.Group | null = null;
   private towerBeacon: THREE.Mesh | null = null;
   private policeBeacons: { blue: THREE.MeshStandardMaterial; red: THREE.MeshStandardMaterial } | null = null;
@@ -588,6 +602,15 @@ export class City {
   private clouds: CloudCluster[] = [];
   private cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, transparent: true, opacity: 0.86 });
   private smokePuffs: SmokePuff[] = [];
+  // tabelloni illustrati: dove girano le barche, mulini in più, pezzi che si muovono da soli
+  private boatOrbit = { x: LAKE.x, z: LAKE.z, radii: [LAKE.r * 0.58, LAKE.r * 0.42, LAKE.r * 0.26] };
+  private rotors: THREE.Group[] = [];
+  private movers: Mover[] = [];
+  private chimneys: THREE.Vector3[] = [
+    new THREE.Vector3(1.14, 0.72, 3.06), // Club Nautico
+    new THREE.Vector3(-2.95, 1.56, 2.02), // Borgo Vecchio
+    new THREE.Vector3(3.15, 1.66, -1.22), // Centro Storico
+  ];
   private smokeMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.95, transparent: true, opacity: 0.36, depthWrite: false });
   private waterRipples: { mesh: THREE.Mesh; phase: number }[] = [];
   private rippleMat = new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
@@ -615,15 +638,20 @@ export class City {
       depthWrite: false,
     });
 
-    this.buildPark(rnd);
-    this.buildLake();
-    this.buildHistoricDistrict(rnd);
-    this.buildMarketDistrict(rnd);
-    this.buildSignatureLandmark();
-    this.buildCentralPlazaAndDecks();
+    if ((ILLUSTRATED_BOARDS as readonly string[]).includes(boardId)) {
+      // il disegno fa già da città: niente quartieri costruiti, solo i pezzi 3D del tema
+      this.buildIllustrated(boardId);
+    } else {
+      this.buildPark(rnd);
+      this.buildLake();
+      this.buildHistoricDistrict(rnd);
+      this.buildMarketDistrict(rnd);
+      this.buildSignatureLandmark();
+      this.buildCentralPlazaAndDecks();
+      this.buildStreetLamps();
+      this.buildTrafficCars();
+    }
     this.buildFloatingSign();
-    this.buildStreetLamps();
-    this.buildTrafficCars();
     this.buildCornerLandmarks();
     this.buildHotAirBalloon();
     this.buildBirds(rnd);
@@ -675,6 +703,8 @@ export class City {
       ...(this.ferrisRotor ? [this.ferrisRotor] : []),
       ...(this.windmillBlades ? [this.windmillBlades] : []),
       ...(this.balloonGroup ? [this.balloonGroup] : []),
+      ...this.rotors,
+      ...this.movers.map((m) => m.obj),
     ]);
     // materiali che cambiano da soli (lampeggianti, semafori, nuvole…): non si scambiano con altri uguali
     const keep = new Set<THREE.Material>([
@@ -693,6 +723,221 @@ export class City {
     mergeStatic(this.group, moving, keep);
   }
 
+
+  // ---------- 0. TABELLONI ILLUSTRATI: pochi pezzi 3D sopra il disegno ----------
+  private buildIllustrated(boardId: string): void {
+    if (boardId === 'venti') this.buildVenti();
+    else if (boardId === 'alpi') this.buildAlpi();
+    else this.buildLagoPieces();
+  }
+
+  // Mulino a vento bianco con pale che girano (le pale vanno in this.rotors)
+  private makeWindmill(x: number, z: number, turn: number): void {
+    const roofs = getRoofMats();
+    const g = new THREE.Group();
+    g.position.set(x, -0.02, z);
+    g.rotation.y = turn;
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.7, 18), new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.75 }));
+    tower.position.y = 0.37;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.22, 18), roofs.terracottaDark);
+    cap.position.y = 0.83;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.03), WOOD_MAT);
+    door.position.set(0, 0.1, 0.225);
+    for (const m of [tower, cap, door]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    const rotor = new THREE.Group();
+    rotor.position.set(0, 0.68, 0.2);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.07, 10), WOOD_MAT);
+    hub.rotation.x = Math.PI / 2;
+    rotor.add(hub);
+    const sailMat = new THREE.MeshStandardMaterial({ color: 0xf6efdd, roughness: 0.8, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) {
+      const arm = new THREE.Group();
+      arm.rotation.z = (i * Math.PI) / 2;
+      const spar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.02), WOOD_MAT);
+      spar.position.y = 0.25;
+      const sail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.006), sailMat);
+      sail.position.set(0.07, 0.28, 0.006);
+      spar.castShadow = sail.castShadow = true;
+      arm.add(spar, sail);
+      rotor.add(arm);
+    }
+    g.add(rotor);
+    this.rotors.push(rotor);
+    this.group.add(g);
+  }
+
+  // Faro a strisce bianche e rosse con il fascio di luce che gira
+  private makeLighthouse(x: number, z: number, scale: number, withBeam: boolean): void {
+    const g = new THREE.Group();
+    g.position.set(x, -0.02, z);
+    g.scale.setScalar(scale);
+    const white = new THREE.MeshStandardMaterial({ color: 0xf8f5ec, roughness: 0.58 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xc8312a, roughness: 0.5 });
+    const parts: THREE.Mesh[] = [];
+    const H = 1.0;
+    for (let i = 0; i < 5; i++) {
+      const r0 = 0.17 - i * 0.012, r1 = 0.17 - (i + 1) * 0.012;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H / 5, 20), i % 2 ? red : white);
+      seg.position.y = (H / 5) * (i + 0.5);
+      parts.push(seg);
+    }
+    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 0.05, 20), DARK_IRON);
+    gallery.position.y = H + 0.02;
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 16), new THREE.MeshStandardMaterial({ color: 0xfff5d6, emissive: 0xffd27a, emissiveIntensity: 1 }));
+    glass.position.y = H + 0.12;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), red);
+    dome.position.y = H + 0.2;
+    parts.push(gallery, dome);
+    for (const m of parts) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    g.add(glass);
+    if (withBeam) {
+      const beam = new THREE.Group();
+      beam.position.y = H + 0.12;
+      const bMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+      for (const s of [1, -1]) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.3, 16, 1, true), bMat);
+        cone.rotation.x = (s * -Math.PI) / 2;
+        cone.position.z = s * 0.7;
+        beam.add(cone);
+      }
+      g.add(beam);
+      this.lighthouseBeam = beam;
+    }
+    this.group.add(g);
+  }
+
+  // Isola dei Venti: tre mulini, il faro grande e quello del molo, barche a vela intorno all'isola
+  private buildVenti(): void {
+    this.makeWindmill(artX(340), artX(296), 0.5);
+    this.makeWindmill(artX(208), artX(430), 0.9);
+    this.makeWindmill(artX(312), artX(648), 0.3);
+    this.makeLighthouse(artX(735), artX(318), 1.05, true);
+    this.makeLighthouse(artX(615), artX(905), 0.42, false);
+    this.boatOrbit = { x: 0, z: 0, radii: [3.95, 3.75, 3.55] };
+    for (const col of [0x8a4b2a, 0x2563eb, 0xd93829]) this.boats.push(this.makeSailboat(col));
+  }
+
+  // Passo Alpino: funivia con due cabine, trenino a cremagliera, fumo dai comignoli degli chalet
+  private buildAlpi(): void {
+    // piloni della funivia (in alto a destra e accanto al torrente)
+    const top = new THREE.Vector3(artX(942), 0.95, artX(130));
+    const low = new THREE.Vector3(artX(630), 0.7, artX(470));
+    for (const p of [top, low]) {
+      const pylon = new THREE.Group();
+      pylon.position.set(p.x, 0, p.z);
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.06, p.y, 0.06), new THREE.MeshStandardMaterial({ color: 0x8b939c, roughness: 0.5, metalness: 0.6 }));
+      mast.position.y = p.y / 2;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.05), DARK_IRON);
+      arm.position.y = p.y;
+      arm.rotation.y = Math.atan2(low.z - top.z, low.x - top.x) + Math.PI / 2;
+      mast.castShadow = arm.castShadow = true;
+      pylon.add(mast, arm);
+      this.group.add(pylon);
+    }
+    const dir = new THREE.Vector3().subVectors(low, top);
+    const len = dir.length();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(0.11);
+    for (const s of [1, -1]) {
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, len, 6), DARK_IRON);
+      cable.position.copy(top).add(low).multiplyScalar(0.5).addScaledVector(side, s);
+      cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      this.group.add(cable);
+    }
+    // due cabine rosse: una sale mentre l'altra scende
+    const cabinMat = new THREE.MeshStandardMaterial({ color: 0xc8312a, roughness: 0.35, metalness: 0.15 });
+    [1, -1].forEach((s, k) => {
+      const cab = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.11), cabinMat);
+      body.position.y = -0.12;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.045, 0.09), getPorchLanternMat());
+      win.position.y = -0.1;
+      const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.07, 0.01), DARK_IRON);
+      hanger.position.y = -0.035;
+      body.castShadow = true;
+      cab.add(body, win, hanger);
+      this.group.add(cab);
+      this.movers.push({
+        obj: cab,
+        step: (time) => {
+          const u = 0.5 + 0.42 * Math.sin(time * 0.22 + k * Math.PI);
+          cab.position.copy(top).lerp(low, u).addScaledVector(side, s);
+          cab.position.y -= Math.sin(u * Math.PI) * 0.08; // il cavo si incurva un poco
+        },
+      });
+    });
+
+    // trenino a cremagliera sul binario dipinto (va e viene)
+    const from = new THREE.Vector3(artX(592), 0.06, artX(330));
+    const to = new THREE.Vector3(artX(792), 0.06, artX(78));
+    const train = new THREE.Group();
+    const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+    const carMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.4 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.5 });
+    for (let i = 0; i < 2; i++) {
+      const car = new THREE.Group();
+      car.position.z = i * 0.34;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.3), carMat);
+      body.position.y = 0.08;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.31), roofMat);
+      roof.position.y = 0.16;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.045, 0.24), getPorchLanternMat());
+      win.position.y = 0.1;
+      body.castShadow = roof.castShadow = true;
+      car.add(body, roof, win);
+      train.add(car);
+    }
+    train.rotation.y = yaw;
+    this.group.add(train);
+    this.movers.push({
+      obj: train,
+      step: (time) => {
+        const u = 0.5 + 0.38 * Math.sin(time * 0.18);
+        train.position.copy(from).lerp(to, u);
+      },
+    });
+
+    // fumo dai comignoli degli chalet dipinti
+    this.chimneys = [
+      new THREE.Vector3(artX(452), 0.45, artX(585)),
+      new THREE.Vector3(artX(520), 0.42, artX(650)),
+      new THREE.Vector3(artX(920), 0.5, artX(712)),
+      new THREE.Vector3(artX(128), 0.5, artX(742)),
+      new THREE.Vector3(artX(138), 0.45, artX(198)),
+    ];
+  }
+
+  // Lago: il battello a vapore e le barche a vela girano sul lago, la fontana zampilla
+  private buildLagoPieces(): void {
+    this.boatOrbit = { x: artX(470), z: artX(585), radii: [1.25, 0.95, 1.55] };
+    this.boats.push(this.makeSteamer());
+    for (const col of [0xd93829, 0x2563eb]) this.boats.push(this.makeSailboat(col));
+    this.fountainAt = { x: artX(632), z: artX(588), y: 0.2 };
+    const dropMat = new THREE.MeshStandardMaterial({ color: 0xcbeeff, roughness: 0.1, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), dropMat);
+      this.group.add(m);
+      this.fountainDrops.push({ mesh: m, phase: i / 12, angle: (i / 12) * Math.PI * 2, radius: 0.16 + (i % 2) * 0.08 });
+    }
+    this.chimneys = [];
+  }
+
+  // Battello a vapore bianco con il fumaiolo nero e rosso
+  private makeSteamer(): THREE.Object3D {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.14), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.45 }));
+    hull.position.y = 0.04;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.425, 0.02, 0.145), new THREE.MeshStandardMaterial({ color: 0x9c2a22, roughness: 0.5 }));
+    stripe.position.y = 0.015;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.1), new THREE.MeshStandardMaterial({ color: 0xfaf8f2, roughness: 0.5 }));
+    deck.position.set(-0.02, 0.11, 0);
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.5 }));
+    funnel.position.set(0.03, 0.2, 0);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.025, 12), new THREE.MeshStandardMaterial({ color: 0xc8312a, roughness: 0.5 }));
+    band.position.set(0.03, 0.2, 0);
+    for (const m of [hull, stripe, deck, funnel, band]) { m.castShadow = true; g.add(m); }
+    this.group.add(g);
+    return g;
+  }
 
   // ---------- 1. PARCO MONUMENTALE (NW: x < 0, z < 0) ----------
   private buildPark(rnd: () => number): void {
@@ -1533,12 +1778,7 @@ export class City {
   // ---------- 13. SBUFFI DI FUMO DAI COMIGNOLI ----------
   private buildSmokePuffs(): void {
     const geo = new THREE.SphereGeometry(0.055, 8, 6);
-    const chimneys = [
-      new THREE.Vector3(1.14, 0.72, 3.06), // Club Nautico
-      new THREE.Vector3(-2.95, 1.56, 2.02), // Borgo Vecchio
-      new THREE.Vector3(3.15, 1.66, -1.22), // Centro Storico
-    ];
-    for (const origin of chimneys) {
+    for (const origin of this.chimneys) {
       for (let k = 0; k < 3; k++) {
         const mesh = new THREE.Mesh(geo, this.smokeMat);
         mesh.position.copy(origin);
@@ -1852,6 +2092,7 @@ export class City {
     for (const b of this.birds) b.root.visible = d.boats;
     for (const cl of this.clouds) cl.group.visible = d.boats;
     for (const f of this.fountainDrops) f.mesh.visible = d.boats;
+    for (const m of this.movers) m.obj.visible = d.boats;
     for (const s of this.smokePuffs) s.mesh.visible = d.lamps;
     for (const r of this.waterRipples) r.mesh.visible = d.boats;
     if (this.balloonGroup) this.balloonGroup.visible = d.lamps;
@@ -1903,8 +2144,9 @@ export class City {
     if (this.boats[0]?.visible) {
       this.boats.forEach((b, i) => {
         const a = this.time * (0.14 + i * 0.045) + i * ((Math.PI * 2) / 3);
-        const r = LAKE.r * (0.58 - i * 0.16);
-        b.position.set(LAKE.x + Math.cos(a) * r, -0.015 + Math.sin(this.time * 2.4 + i) * 0.008, LAKE.z + Math.sin(a) * r);
+        const o = this.boatOrbit;
+        const r = o.radii[i % o.radii.length];
+        b.position.set(o.x + Math.cos(a) * r, -0.015 + Math.sin(this.time * 2.4 + i) * 0.008, o.z + Math.sin(a) * r);
         b.rotation.y = -a + Math.PI / 2;
         b.rotation.z = Math.sin(this.time * 2.1 + i) * 0.06;
       });
@@ -1921,8 +2163,9 @@ export class City {
       for (const d of this.fountainDrops) {
         const u = (this.time * 0.95 + d.phase) % 1;
         const r = d.radius * u;
-        const y = 0.52 + 0.28 * u - 0.65 * u * u;
-        d.mesh.position.set(PARK.x + Math.cos(d.angle) * r, Math.max(0.12, y), PARK.z + Math.sin(d.angle) * r);
+        const f = this.fountainAt;
+        const y = f.y + 0.28 * u - 0.65 * u * u;
+        d.mesh.position.set(f.x + Math.cos(d.angle) * r, Math.max(f.y - 0.4, y), f.z + Math.sin(d.angle) * r);
         const s = 0.55 + Math.sin(u * Math.PI) * 0.72;
         d.mesh.scale.setScalar(s);
       }
@@ -1937,6 +2180,8 @@ export class City {
       if (this.boardId === 'valle') this.windmillBlades.rotation.x = this.time * 0.85;
       else this.windmillBlades.rotation.z = -this.time * 0.72;
     }
+    this.rotors.forEach((r, i) => (r.rotation.z = -this.time * (0.62 + i * 0.09)));
+    if (this.movers[0]?.obj.visible) for (const m of this.movers) m.step(this.time);
 
     // 5. Mongolfiera in volo lento e fiamma calda
     if (this.balloonGroup && this.balloonGroup.visible) {

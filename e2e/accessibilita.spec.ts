@@ -28,7 +28,7 @@ for (const tema of ['light', 'dark'] as const) {
     await expect(page.locator('[data-look="0"]')).toBeFocused();
     await nuovaPartita(page);
     expect(await erroriGravi(page), 'partita 2D').toEqual([]);
-    await page.click('[data-space="periferia-1"]');
+    await page.click('[data-space="lg-pescatori-1"]');
     await expect(page.locator('.space-card')).toBeVisible();
     expect(await erroriGravi(page), 'carta della casella').toEqual([]);
   });

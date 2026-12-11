@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ACHIEVEMENTS, emptyProfile, EXTRA_COLORS, newlyUnlocked, unlockedColors, unlockedTitles, updateProfile, type AchievementCtx } from '../src/ui/achievements';
 import { parseProgress } from '../src/ui/prefs';
 import { it as itMsgs } from '../src/i18n/it';
-import { BOARDS, board, cards } from '../src/data';
+import { board, boardChoice, cards } from '../src/data';
 import { createGame, emptyStats, netWorth, type GameState } from '../src/engine';
 import { ctxWith, newGame, own } from './helpers';
 
@@ -93,12 +93,14 @@ describe('traguardi', () => {
       expect(hasGoal(base(noTeams, 0), 'vittoria-squadra')).toBe(false);
     });
 
-    it('vittoria-valle: si sblocca vincendo su Valle Stretta', () => {
-      const valle = BOARDS.find((b) => b.id === 'valle')!.data;
-      const valleCtx = { board: valle, cards };
-      const s = createGame(['A', 'B'], valleCtx);
-      s.winner = 0;
-      expect(hasGoal({ ...base(s, 0), ctx: valleCtx }, 'vittoria-valle')).toBe(true);
+    it('vittoria-valle: si sblocca vincendo sul Passo Alpino (o sulla vecchia Valle Stretta)', () => {
+      for (const id of ['alpi', 'valle']) {
+        const montagna = boardChoice(id).data;
+        const ctxMontagna = { board: montagna, cards };
+        const s = createGame(['A', 'B'], ctxMontagna);
+        s.winner = 0;
+        expect(hasGoal({ ...base(s, 0), ctx: ctxMontagna }, 'vittoria-valle'), id).toBe(true);
+      }
     });
 
     it('vittoria-valle: non si sblocca su Città sul Lago o perdendo', () => {

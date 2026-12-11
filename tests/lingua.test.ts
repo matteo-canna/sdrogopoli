@@ -1,4 +1,4 @@
-import { BOARDS, board, cards } from '../src/data';
+import { ALL_BUILTIN_BOARDS, boardChoice, board, cards } from '../src/data';
 import { describe, it, expect, afterEach } from 'vitest';
 import { it as itMsgs } from '../src/i18n/it';
 import { en } from '../src/i18n/en';
@@ -45,7 +45,7 @@ describe('frasi in italiano, inglese e spagnolo', () => {
       ...TIP_IDS.flatMap((id) => [`tip.${id}.title`, `tip.${id}.text`]),
       ...CHARACTERS.map((c) => `char.${c.id}`),
       ...Array.from({ length: 12 }, (_, i) => `color.${i}`),
-      ...BOARDS.flatMap((b) => [`board.${b.id}`, `boardText.${b.id}`]),
+      ...ALL_BUILTIN_BOARDS.flatMap((b) => [`board.${b.id}`, `boardText.${b.id}`]),
       ...TEXT_SIZES.map((x) => `settings.text.${x.id}`),
       ...MOTIONS.map((x) => `settings.motion.${x.id}`),
       ...QUICK_SAYS.filter((q) => /\p{L}/u.test(q.text)).map((q) => `say.${q.id}`),
@@ -74,11 +74,12 @@ describe('frasi in italiano, inglese e spagnolo', () => {
     const ids = new Set(board.spaces.map((s) => s.id));
     for (const id of Object.keys(boardEn)) expect(ids.has(id), id).toBe(true);
     for (const id of Object.keys(boardEs)) expect(ids.has(id), id).toBe(true);
-    const valleIds = new Set(BOARDS.find((b) => b.id === 'valle')!.data.spaces.map((s) => s.id));
+    const valleIds = new Set(boardChoice('valle').data.spaces.map((s) => s.id));
     for (const id of Object.keys(boardValleEs)) expect(valleIds.has(id), id).toBe(true);
-    for (const choice of BOARDS) {
+    for (const choice of ALL_BUILTIN_BOARDS) {
       for (const s of choice.data.spaces) {
         if (s.type === 'property') continue;
+        expect(choice.names[s.id], `${choice.id}:${s.id}`).toBeTruthy();
         expect(choice.namesEs?.[s.id], `${choice.id}:${s.id}`).toBeTruthy();
       }
     }
