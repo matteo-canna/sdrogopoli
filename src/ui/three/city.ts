@@ -15,6 +15,7 @@ import {
 
 // ---------- Materiali condivisi che si illuminano automaticamente di notte ----------
 const nightMaterials: THREE.MeshStandardMaterial[] = [];
+const facadeCache = new Map<string, THREE.MeshStandardMaterial>();
 
 function makeLitFacade(
   wallHex: string,
@@ -25,6 +26,9 @@ function makeLitFacade(
   seed: number,
   groundStyle: 'stone' | 'shop' | 'arcade' = 'stone',
 ): THREE.MeshStandardMaterial {
+  const key = `${wallHex}|${shutterHex}|${cols}|${rows}|${door ? 1 : 0}|${seed}|${groundStyle}`;
+  const cached = facadeCache.get(key);
+  if (cached) return cached;
   const { map, glow, bump } = realisticFacadeTextures(wallHex, shutterHex, cols, rows, door, seed, groundStyle);
   const m = new THREE.MeshStandardMaterial({
     map,
@@ -36,6 +40,7 @@ function makeLitFacade(
     roughness: 0.78,
     metalness: 0.04,
   });
+  facadeCache.set(key, m);
   nightMaterials.push(m);
   return m;
 }
@@ -129,7 +134,7 @@ const BRASS_TRIM = new THREE.MeshStandardMaterial({ color: 0xd9a74a, roughness: 
 const HEDGE_MAT = new THREE.MeshStandardMaterial({ color: 0x357439, roughness: 0.9 });
 const BRICK_MAT = new THREE.MeshStandardMaterial({ color: 0x9c4632, roughness: 0.85 });
 const WOOD_MAT = new THREE.MeshStandardMaterial({ color: 0x764724, roughness: 0.76 });
-const GLASS_DARK = new THREE.MeshPhysicalMaterial({ color: 0x1e2e40, roughness: 0.1, metalness: 0.25, clearcoat: 0.9 });
+const GLASS_DARK = new THREE.MeshStandardMaterial({ color: 0x1e2e40, roughness: 0.14, metalness: 0.45 });
 
 function makeGableRoof(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
   const sh = new THREE.Shape();
@@ -561,7 +566,7 @@ export class City {
   private readonly boardId: string;
   private lampMat = new THREE.MeshStandardMaterial({ color: 0xfff5d6, emissive: 0xffcc66, emissiveIntensity: 0.15, roughness: 0.2 });
   private haloMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false });
-  private waterMat: THREE.MeshPhysicalMaterial;
+  private waterMat: THREE.MeshStandardMaterial;
   readonly signGroup = new THREE.Group();
   private signSparks: THREE.Mesh[] = [];
   private signBeamMat: THREE.MeshBasicMaterial;
@@ -595,12 +600,10 @@ export class City {
     this.boardId = boardId;
     const rnd = rand(2026);
     const waterHex = boardId === 'isola' ? 0x22a6c4 : boardId === 'valle' ? 0x2c7ea6 : 0x2a84be;
-    this.waterMat = new THREE.MeshPhysicalMaterial({
+    this.waterMat = new THREE.MeshStandardMaterial({
       color: waterHex,
-      roughness: 0.07,
-      metalness: 0.2,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      roughness: 0.14,
+      metalness: 0.35,
       transparent: true,
       opacity: 0.89,
     });
@@ -1408,7 +1411,7 @@ export class City {
         hanger.position.y = -0.02;
         const pod = new THREE.Mesh(
           new THREE.BoxGeometry(0.088, 0.078, 0.1),
-          new THREE.MeshPhysicalMaterial({ color: cabinCols[i % cabinCols.length], roughness: 0.3, clearcoat: 0.7 }),
+          new THREE.MeshStandardMaterial({ color: cabinCols[i % cabinCols.length], roughness: 0.28, metalness: 0.18 }),
         );
         pod.position.y = -0.07;
         pod.castShadow = true;
@@ -1684,7 +1687,7 @@ export class City {
     ];
     for (const [col, startT, speed, isBus] of specs) {
       const cg = new THREE.Group();
-      const paint = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.25, metalness: 0.25, clearcoat: 0.8 });
+      const paint = new THREE.MeshStandardMaterial({ color: col, roughness: 0.26, metalness: 0.3 });
       const len = isBus ? 0.36 : 0.25;
       const h = isBus ? 0.13 : 0.07;
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, h, len), paint);
@@ -1847,6 +1850,8 @@ export class City {
     for (const b of this.boats) b.visible = d.boats;
     for (const c of this.cars) c.mesh.visible = d.boats;
     for (const b of this.birds) b.root.visible = d.boats;
+    for (const cl of this.clouds) cl.group.visible = d.boats;
+    for (const f of this.fountainDrops) f.mesh.visible = d.boats;
     for (const s of this.smokePuffs) s.mesh.visible = d.lamps;
     for (const r of this.waterRipples) r.mesh.visible = d.boats;
     if (this.balloonGroup) this.balloonGroup.visible = d.lamps;
@@ -1895,28 +1900,32 @@ export class City {
     });
 
     // 2. Barche a vela + increspature del lago
-    this.boats.forEach((b, i) => {
-      const a = this.time * (0.14 + i * 0.045) + i * ((Math.PI * 2) / 3);
-      const r = LAKE.r * (0.58 - i * 0.16);
-      b.position.set(LAKE.x + Math.cos(a) * r, -0.015 + Math.sin(this.time * 2.4 + i) * 0.008, LAKE.z + Math.sin(a) * r);
-      b.rotation.y = -a + Math.PI / 2;
-      b.rotation.z = Math.sin(this.time * 2.1 + i) * 0.06;
-    });
-    for (const rp of this.waterRipples) {
-      const u = (this.time * 0.24 + rp.phase) % 1;
-      const sc = 0.6 + u * 4.4;
-      rp.mesh.scale.set(sc, sc, 1);
-      rp.mesh.visible = u < 0.96;
+    if (this.boats[0]?.visible) {
+      this.boats.forEach((b, i) => {
+        const a = this.time * (0.14 + i * 0.045) + i * ((Math.PI * 2) / 3);
+        const r = LAKE.r * (0.58 - i * 0.16);
+        b.position.set(LAKE.x + Math.cos(a) * r, -0.015 + Math.sin(this.time * 2.4 + i) * 0.008, LAKE.z + Math.sin(a) * r);
+        b.rotation.y = -a + Math.PI / 2;
+        b.rotation.z = Math.sin(this.time * 2.1 + i) * 0.06;
+      });
+      for (const rp of this.waterRipples) {
+        const u = (this.time * 0.24 + rp.phase) % 1;
+        const sc = 0.6 + u * 4.4;
+        rp.mesh.scale.set(sc, sc, 1);
+        rp.mesh.visible = u < 0.96;
+      }
     }
 
     // 3. Zampilli della fontana monumentale
-    for (const d of this.fountainDrops) {
-      const u = (this.time * 0.95 + d.phase) % 1;
-      const r = d.radius * u;
-      const y = 0.52 + 0.28 * u - 0.65 * u * u;
-      d.mesh.position.set(PARK.x + Math.cos(d.angle) * r, Math.max(0.12, y), PARK.z + Math.sin(d.angle) * r);
-      const s = 0.55 + Math.sin(u * Math.PI) * 0.72;
-      d.mesh.scale.setScalar(s);
+    if (this.fountainDrops[0]?.mesh.visible) {
+      for (const d of this.fountainDrops) {
+        const u = (this.time * 0.95 + d.phase) % 1;
+        const r = d.radius * u;
+        const y = 0.52 + 0.28 * u - 0.65 * u * u;
+        d.mesh.position.set(PARK.x + Math.cos(d.angle) * r, Math.max(0.12, y), PARK.z + Math.sin(d.angle) * r);
+        const s = 0.55 + Math.sin(u * Math.PI) * 0.72;
+        d.mesh.scale.setScalar(s);
+      }
     }
 
     // 4. Ruota panoramica / Mulino a vento / Ruota idraulica alpina
@@ -1930,7 +1939,7 @@ export class City {
     }
 
     // 5. Mongolfiera in volo lento e fiamma calda
-    if (this.balloonGroup) {
+    if (this.balloonGroup && this.balloonGroup.visible) {
       const a = this.time * 0.14;
       this.balloonGroup.position.set(
         Math.cos(a) * 3.15,
@@ -1945,36 +1954,42 @@ export class City {
     }
 
     // 6. Stormo di uccelli che volteggiano con battito d'ali
-    for (const b of this.birds) {
-      const a = this.time * b.speed + b.phase;
-      b.root.position.set(
-        b.centerX + Math.cos(a) * b.radius,
-        b.height + Math.sin(this.time * 1.4 + b.phase) * 0.12,
-        b.centerZ + Math.sin(a) * b.radius,
-      );
-      b.root.rotation.y = -a;
-      const flap = Math.sin(this.time * 9.5 + b.phase * 4) * 0.52;
-      b.leftWing.rotation.z = -flap;
-      b.rightWing.rotation.z = flap;
+    if (this.birds[0]?.root.visible) {
+      for (const b of this.birds) {
+        const a = this.time * b.speed + b.phase;
+        b.root.position.set(
+          b.centerX + Math.cos(a) * b.radius,
+          b.height + Math.sin(this.time * 1.4 + b.phase) * 0.12,
+          b.centerZ + Math.sin(a) * b.radius,
+        );
+        b.root.rotation.y = -a;
+        const flap = Math.sin(this.time * 9.5 + b.phase * 4) * 0.52;
+        b.leftWing.rotation.z = -flap;
+        b.rightWing.rotation.z = flap;
+      }
     }
 
     // 7. Nuvole che scorrono dolcemente nel cielo
-    for (const cl of this.clouds) {
-      const a = cl.angle + this.time * cl.speed;
-      cl.group.position.set(Math.cos(a) * cl.radius, cl.height, Math.sin(a) * cl.radius);
-      cl.group.rotation.y = -a;
+    if (this.clouds[0]?.group.visible) {
+      for (const cl of this.clouds) {
+        const a = cl.angle + this.time * cl.speed;
+        cl.group.position.set(Math.cos(a) * cl.radius, cl.height, Math.sin(a) * cl.radius);
+        cl.group.rotation.y = -a;
+      }
     }
 
     // 8. Sbuffi di fumo che salgono dai comignoli
-    for (const sp of this.smokePuffs) {
-      const u = (this.time * sp.speed + sp.phase) % 1;
-      sp.mesh.position.set(
-        sp.origin.x + Math.sin(u * 4 + sp.phase * 6) * 0.08 + u * 0.18,
-        sp.origin.y + u * 0.65,
-        sp.origin.z + u * 0.09,
-      );
-      const sc = 0.45 + u * 1.25;
-      sp.mesh.scale.setScalar(sc * (1 - u * 0.6));
+    if (this.smokePuffs[0]?.mesh.visible) {
+      for (const sp of this.smokePuffs) {
+        const u = (this.time * sp.speed + sp.phase) % 1;
+        sp.mesh.position.set(
+          sp.origin.x + Math.sin(u * 4 + sp.phase * 6) * 0.08 + u * 0.18,
+          sp.origin.y + u * 0.65,
+          sp.origin.z + u * 0.09,
+        );
+        const sc = 0.45 + u * 1.25;
+        sp.mesh.scale.setScalar(sc * (1 - u * 0.6));
+      }
     }
 
     if (this.lighthouseBeam) this.lighthouseBeam.rotation.y += dt * 1.35;
@@ -1995,19 +2010,21 @@ export class City {
       this.trafficLights.amber.emissiveIntensity = phase === 2 ? 1.8 : 0.08;
     }
 
-    for (const c of this.cars) {
-      c.t = (c.t + dt * c.speed) % 1;
-      const L = c.lane;
-      const p = c.t * 4;
-      const seg = Math.floor(p);
-      const f = p - seg;
-      let x = 0, z = 0, yaw = 0;
-      if (seg === 0) { x = -L + f * 2 * L; z = -L; yaw = Math.PI / 2; }
-      else if (seg === 1) { x = L; z = -L + f * 2 * L; yaw = 0; }
-      else if (seg === 2) { x = L - f * 2 * L; z = L; yaw = -Math.PI / 2; }
-      else { x = -L; z = L - f * 2 * L; yaw = Math.PI; }
-      c.mesh.position.set(x, -0.015, z);
-      c.mesh.rotation.y = yaw;
+    if (this.cars[0]?.mesh.visible) {
+      for (const c of this.cars) {
+        c.t = (c.t + dt * c.speed) % 1;
+        const L = c.lane;
+        const p = c.t * 4;
+        const seg = Math.floor(p);
+        const f = p - seg;
+        let x = 0, z = 0, yaw = 0;
+        if (seg === 0) { x = -L + f * 2 * L; z = -L; yaw = Math.PI / 2; }
+        else if (seg === 1) { x = L; z = -L + f * 2 * L; yaw = 0; }
+        else if (seg === 2) { x = L - f * 2 * L; z = L; yaw = -Math.PI / 2; }
+        else { x = -L; z = L - f * 2 * L; yaw = Math.PI; }
+        c.mesh.position.set(x, -0.015, z);
+        c.mesh.rotation.y = yaw;
+      }
     }
   }
 }
