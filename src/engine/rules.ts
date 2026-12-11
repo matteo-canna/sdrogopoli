@@ -1,5 +1,6 @@
 // Regole di gioco: ogni azione produce un nuovo stato senza modificare quello precedente.
 import { rollDice } from './dice';
+import { defaultRules, emptyStats, loanRepayment, withRng, EVENT_IDS, FOUNTAIN_FACTOR, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_ROUNDS, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type LandmarkId, JAIL_FINE, MARKET_IDS, MARKET_PAY, MAX_JAIL_ATTEMPTS, SPRINT_FACES, UPKEEP_PER_HOUSE, WHEEL_EVERY, type EventId, type GameContext, type GroupEvent, type MarketId, type SprintFace, type GameState, type Player, type PlayerStats, type TradeOffer, type TradeSide } from './state';
 import { deckCards, findCard } from './cards';
 import { defaultRules, emptyStats, shuffle, withRng, EVENT_IDS, FOUNTAIN_FACTOR, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, LOAN_MAX, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type LandmarkId, MARKET_IDS, MARKET_PAY, MAX_JAIL_ATTEMPTS, SPRINT_FACES, UPKEEP_PER_HOUSE, WHEEL_EVERY, type EventId, type GameContext, type GroupEvent, type MarketId, type SprintFace, type GameState, type Player, type PlayerStats, type TradeOffer, type TradeSide } from './state';
 import { heroBuildCost, heroBuyPrice, heroJailFine, heroLoanInterest, heroRentAdjust, heroSalaryBonus, heroTaxAmount } from './heroes';
@@ -32,6 +33,9 @@ export type Action =
   | { type: 'sellShare'; group: string }
   | { type: 'buildLandmark'; group: string; landmark: LandmarkId }
   | { type: 'sellLandmark'; group: string }
+  // prestiti dalla banca (regola facoltativa)
+  | { type: 'takeLoan'; amount: number }
+  | { type: 'repayLoan' };
   // prestiti bancari (regola facoltativa)
   | { type: 'takeLoan'; amount: number }
   | { type: 'repayLoan'; amount: number };
@@ -155,6 +159,8 @@ export function netWorth(state: GameState, ctx: GameContext, playerId: number): 
     total += holders.filter((h) => h === playerId).length * sharePrice(ctx, group);
   }
   for (const [group, lm] of Object.entries(state.landmarks ?? {})) if (lm.owner === playerId) total += landmarkPrice(ctx, group);
+  const loan = state.players[playerId].loan;
+  if (loan) total -= loan.due;
   total -= state.players[playerId].loan ?? 0;
   return total;
 }
@@ -322,6 +328,7 @@ function moveForwardTo(state: GameState, ctx: GameContext, index: number): void 
 
 function collectSalary(state: GameState, ctx: GameContext): void {
   const p = current(state);
+  const salary = salaryOf(state, ctx);
   const salary = salaryOf(state, ctx) + heroSalaryBonus(state, p.id);
   p.money += salary;
   log(state, 'log.passGo', { name: p.name, amount: salary });
@@ -332,6 +339,12 @@ function collectSalary(state: GameState, ctx: GameContext): void {
     p.money += amount;
     log(state, 'log.marketHall', { name: p.name, amount, group });
   }
+  // prestito scaduto: passando dalla Partenza dopo il quinto giro si rimborsa in automatico
+  if (state.rules?.loans && p.loan && state.round >= p.loan.dueRound) {
+    const due = p.loan.due;
+    p.loan = null;
+    pay(state, p.id, due, null);
+    log(state, 'log.loanDue', { name: p.name, amount: due });
   // rimborso automatico a rate del prestito bancario
   if (p.loan && p.loan > 0 && p.money > 0) {
     const installment = Math.min(p.loan, LOAN_INSTALLMENT, p.money);
@@ -1101,6 +1114,29 @@ function doSellLandmark(state: GameState, ctx: GameContext, group: string): void
   log(state, 'log.sellsLandmark', { name: current(state).name, landmark: lm.id, group });
 }
 
+function doTakeLoan(state: GameState, amount: number): void {
+  requirePhase(state, 'roll', 'buy', 'endTurn');
+  if (!state.rules?.loans) throw new RuleError('err.loansOff');
+  if (!LOAN_AMOUNTS.includes(amount as (typeof LOAN_AMOUNTS)[number])) throw new RuleError('err.badAmount');
+  const p = current(state);
+  if (p.loan) throw new RuleError('err.alreadyHasLoan');
+  const due = loanRepayment(amount);
+  const dueRound = state.round + LOAN_ROUNDS;
+  p.money += amount;
+  p.loan = { amount, due, dueRound };
+  log(state, 'log.takesLoan', { name: p.name, amount, due, round: dueRound });
+}
+
+function doRepayLoan(state: GameState): void {
+  requirePhase(state, 'roll', 'buy', 'endTurn');
+  if (!state.rules?.loans) throw new RuleError('err.loansOff');
+  const p = current(state);
+  if (!p.loan) throw new RuleError('err.noLoan');
+  if (p.money < p.loan.due) throw new RuleError('err.noMoney');
+  const due = p.loan.due;
+  p.money -= due;
+  p.loan = null;
+  log(state, 'log.repaysLoan', { name: p.name, amount: due });
 // ---------- prestiti bancari (regola facoltativa) ----------
 
 export function loanDebtFor(state: GameState, playerId: number, principal: number): number {
@@ -1347,6 +1383,7 @@ function doBankrupt(state: GameState, ctx: GameContext): void {
   p.jailCards = [];
   delete p.loan;
   p.money = 0;
+  p.loan = null;
   p.bankrupt = true;
   p.inJail = false;
   stat(state, p.id).bankruptRound = state.round;
@@ -1416,6 +1453,7 @@ export function applyAction(state: GameState, action: Action, gameCtx: GameConte
     case 'buildLandmark': doBuildLandmark(next, ctx, action.group, action.landmark); break;
     case 'sellLandmark': doSellLandmark(next, ctx, action.group); break;
     case 'takeLoan': doTakeLoan(next, action.amount); break;
+    case 'repayLoan': doRepayLoan(next); break;
     case 'repayLoan': doRepayLoan(next, action.amount); break;
   }
   // obiettivi della partita: si controllano dopo ogni mossa, ma non a metà di un'asta o di uno scambio
