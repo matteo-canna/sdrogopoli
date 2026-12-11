@@ -246,13 +246,18 @@ export function spaceTexture(space: Space, renderer: THREE.WebGLRenderer): THREE
   return tex;
 }
 
+const boardCanvasCache = new Map<string, HTMLCanvasElement>();
+
 export function centerTexture(renderer?: THREE.WebGLRenderer, boardId = 'citta'): THREE.CanvasTexture {
-  const S = 2048;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const px = (v: number) => ((v + 4.5) / 9) * S;
+  const key = `center:${boardId}`;
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    const S = 1024;
+    c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const px = (v: number) => ((v + 4.5) / 9) * S;
     const u = S / 9;
     const isIsola = boardId === 'isola';
     const isValle = boardId === 'valle';
@@ -382,6 +387,8 @@ export function centerTexture(renderer?: THREE.WebGLRenderer, boardId = 'citta')
     ctx.beginPath(); ctx.arc(0, 0, 0.22 * u, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+    boardCanvasCache.set(key, c);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   if (renderer) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -391,10 +398,13 @@ export function centerTexture(renderer?: THREE.WebGLRenderer, boardId = 'citta')
 export function floatingSignTextures(): { map: THREE.CanvasTexture; emissive: THREE.CanvasTexture } {
   const w = 1024, h = 320;
   const draw = (emissiveOnly: boolean) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d');
+    const key = `sign:${emissiveOnly ? 'e' : 'm'}`;
+    let c = boardCanvasCache.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
     if (ctx) {
       if (emissiveOnly) {
         ctx.fillStyle = '#000000';
@@ -456,6 +466,8 @@ export function floatingSignTextures(): { map: THREE.CanvasTexture; emissive: TH
       ctx.fillStyle = '#a3e8c6';
       ctx.fillText('★  IL GIOCO DEI QUARTIERI  ·  EDIZIONE 3D  ★', w / 2, h - 52);
     }
+      boardCanvasCache.set(key, c);
+    }
     const tex = new THREE.CanvasTexture(c);
     if (!emissiveOnly) tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
@@ -465,10 +477,13 @@ export function floatingSignTextures(): { map: THREE.CanvasTexture; emissive: TH
 }
 
 export function cardDeckTexture(kind: 'sorte' | 'quartiere'): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 384;
-  const ctx = c.getContext('2d');
+  const key = `deck:${kind}`;
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 384;
+    const ctx = c.getContext('2d');
   if (ctx) {
     const isSorte = kind === 'sorte';
     ctx.fillStyle = isSorte ? '#c2410c' : '#0369a1';
@@ -486,6 +501,8 @@ export function cardDeckTexture(kind: 'sorte' | 'quartiere'): THREE.CanvasTextur
     ctx.font = '800 24px system-ui, sans-serif';
     ctx.fillText(isSorte ? 'COLPO DI' : 'VOCI DI', 128, 272);
     ctx.fillText(isSorte ? 'SORTE' : 'QUARTIERE', 128, 304);
+  }
+    boardCanvasCache.set(key, c);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -769,10 +786,13 @@ export function realisticFacadeTextures(
 
 // Orologio HD per la Torre Campanaria
 export function clockTowerTex(): THREE.CanvasTexture {
-  const S = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
+  const key = 'clock-tower';
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    const S = 256;
+    c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
   if (ctx) {
     const m = S / 2;
     ctx.fillStyle = '#fff9e6';
@@ -799,6 +819,8 @@ export function clockTowerTex(): THREE.CanvasTexture {
     ctx.fillStyle = '#d9a74a';
     ctx.beginPath(); ctx.arc(m, m, 9, 0, Math.PI * 2); ctx.fill();
   }
+    boardCanvasCache.set(key, c);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -806,10 +828,13 @@ export function clockTowerTex(): THREE.CanvasTexture {
 
 // Insegna luminosa "GRAND HOTEL" per la sommità degli hotel
 export function hotelSignTex(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const ctx = c.getContext('2d');
+  const key = 'hotel-sign';
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#141a24';
     ctx.fillRect(0, 0, 256, 64);
@@ -821,6 +846,8 @@ export function hotelSignTex(): THREE.CanvasTexture {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('GRAND HOTEL', 128, 34);
+  }
+    boardCanvasCache.set(key, c);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

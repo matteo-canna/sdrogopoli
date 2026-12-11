@@ -979,13 +979,6 @@ export const it = {
   'shares.buy': 'Compra una quota ({amount})',
   'shares.sell': 'Rivendi una quota (+{amount})',
 
-  // ---- prestiti dalla banca ----
-  'log.takesLoan': '{name} chiede un prestito di {amount} alla banca (da restituire {due} entro il giro {round}).',
-  'log.repaysLoan': '{name} restituisce il prestito alla banca: {amount}.',
-  'log.loanDue': 'Scade il prestito di {name}: la banca trattiene {amount} alla Partenza.',
-  'err.loansOff': 'In questa partita non ci sono prestiti dalla banca.',
-  'err.alreadyHasLoan': 'Hai già un prestito in corso.',
-  'err.noLoan': 'Non hai prestiti da restituire.',
   // ---- Isola dei Venti e nuove funzionalità ----
   'board.isola': 'Isola dei Venti',
   'boardText.isola': '32 caselle, 6 quartieri, 4 traghetti e 2 servizi: vento di mare e aste serrate.',

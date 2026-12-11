@@ -159,9 +159,7 @@ export class Board3D {
   private buildScene(): void {
     this.scene.background = this.skyColor;
     this.scene.fog = this.fog;
-    // Riflessi PBR da studio calibrati: esaltano ottone, acqua del lago, dadi, monumenti e pedine
-    this.scene.environment = getStudioEnvMap(this.renderer);
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = 0.55;
 
     this.scene.add(this.hemi);
     const sun = this.sun;
@@ -267,7 +265,8 @@ export class Board3D {
     if (!this.tokens.some((t) => t.queue.length)) this.focusPlayer = state.current;
     this.currentPlayer = state.phase === 'gameOver' && state.winner !== null ? state.winner : state.current;
     this.winner = state.phase === 'gameOver' ? state.winner : null;
-    if (this.winner !== null && this.winner !== this.celebratedWinner && !this.reduceMotion) {
+    const instant = !Number.isFinite(this.speed);
+    if (this.winner !== null && this.winner !== this.celebratedWinner && !this.reduceMotion && !instant) {
       this.celebratedWinner = this.winner;
       const winPos = this.tokens[this.winner]?.mesh.position.clone() ?? new THREE.Vector3(0, 0.5, 0);
       winPos.y += 0.65;
@@ -305,13 +304,14 @@ export class Board3D {
           return;
         }
         mesh.remove(fallback);
-        // riflessi da studio solo sulle pedine (oro, cromo…): su tutta la città costerebbero troppo
-        // ai dispositivi deboli, sulle pedine sono pochi pixel
-        const env = getStudioEnvMap(this.renderer);
-        character.root.traverse((o) => {
-          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined;
-          for (const mt of m ? (Array.isArray(m) ? m : [m]) : []) if (mt.isMeshStandardMaterial && !mt.envMap) mt.envMap = env;
-        });
+        // riflessi da studio sulle pedine (oro, cromo…) in qualità media/alta; su bassa si evita PMREM
+        if (this.level !== 'bassa') {
+          const env = getStudioEnvMap(this.renderer);
+          character.root.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined;
+            for (const mt of m ? (Array.isArray(m) ? m : [m]) : []) if (mt.isMeshStandardMaterial && !mt.envMap) mt.envMap = env;
+          });
+        }
         mesh.add(character.root);
         view.character = character;
       })
@@ -361,7 +361,7 @@ export class Board3D {
       const prevLm = (group.userData.lm as string | undefined) ?? '';
       const currHouses = own?.houses ?? 0;
       const currLm = lm?.id ?? '';
-      const builtStructure = animateNew && !this.reduceMotion && (currHouses > prevHouses || (!!currLm && currLm !== prevLm));
+      const builtStructure = animateNew && !this.reduceMotion && Number.isFinite(this.speed) && (currHouses > prevHouses || (!!currLm && currLm !== prevLm));
       group.userData.key = key;
       group.userData.houses = currHouses;
       group.userData.lm = currLm;
@@ -466,6 +466,7 @@ export class Board3D {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
+    this.scene.environment = this.level === 'alta' ? getStudioEnvMap(this.renderer) : null;
     this.city.setDetail(q);
     this.resize();
     this.onQualityChange?.(this.level, this.lowered);
@@ -528,7 +529,7 @@ export class Board3D {
           if (allStill && t.pendingReaction) {
             if (!this.reduceMotion && !winner) {
               t.character.react(t.pendingReaction);
-              if (t.pendingReaction === 'collect' || t.pendingReaction === 'cheer') {
+              if (Number.isFinite(this.speed) && (t.pendingReaction === 'collect' || t.pendingReaction === 'cheer')) {
                 const origin = t.mesh.position.clone();
                 origin.y += 0.55;
                 this.fx.burstCoins(origin, t.pendingReaction === 'cheer' ? 14 : 9);
