@@ -14,7 +14,7 @@ import { runLoading, translateSplash } from './loading';
 import { tutorialTip } from './tutorial';
 import { addResult, extractHighlights, renderSummary } from './summary';
 import { achievementTitle, EXTRA_COLORS, newlyUnlocked, titleLabel, updateProfile } from './achievements';
-import { characterDef, colorName, playerColor } from './characters';
+import { appearanceOf, characterDef, colorName, playerColor } from './characters';
 import { audio } from './audio';
 import { KEYS, SKY_LABELS, SPEEDS, loadLeaderboard, loadPreset, loadProgress, loadSky, loadSpeed, loadTutorial, readPref, saveLeaderboard, saveProgress, saveTutorial, writePref, type Speed } from './prefs';
 import { GameSession, randomSeed, rematchSetup } from './session';
@@ -1575,14 +1575,14 @@ window.addEventListener('hashchange', () => {
 });
 
 // Prima partenza: si disegna la pagina sotto la schermata di caricamento, poi si caricano
-// in anticipo i personaggi 3D che serviranno (quelli della partita salvata o della schermata iniziale).
+// in anticipo le figurine 3D che serviranno (quelle della partita salvata o della schermata iniziale).
 render();
 const neededCharacters = webglAvailable() && viewMode === '3d'
-  ? [...new Set((session.state ? session.state.players.map((p) => p.appearance?.character) : setupLooks.slice(0, SEATS_SHOWN).map((l) => l.character)).filter((c): c is string => !!c))]
+  ? [...new Set((session.state ? session.state.players.map((p) => appearanceOf(p).character) : setupLooks.slice(0, SEATS_SHOWN).map((l) => l.character)).filter((c): c is string => !!c))]
   : [];
 void runLoading(
   neededCharacters.map((id) => ({
     label: `${characterDef(id).emoji} ${t('loading.characterReady', { name: characterDef(id).label })}`,
-    run: () => load3d().then((m) => m.loadModel(id)),
+    run: () => load3d().then((m) => m.loadPieceTexture(id)),
   })),
 );

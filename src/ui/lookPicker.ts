@@ -1,23 +1,13 @@
 // Scelta della pedina nella schermata iniziale: una finestra (dialog) che si apre sopra la pagina,
-// con l'anteprima 3D, i reparti di pedine come schede, le pedine come tessere grandi da toccare,
-// il colore e i dettagli. In alto si passa da un giocatore all'altro senza chiudere.
-import type { Appearance, BaseStyleId, FinishId } from '../engine';
+// con la figurina grande, le 20 pedine illustrate come tessere da toccare e il colore.
+// In alto si passa da un giocatore all'altro senza chiudere.
+import type { Appearance } from '../engine';
 import { DEMO_MAX_PLAYERS } from '../engine';
-import { t, type MsgKey } from '../i18n';
+import { t } from '../i18n';
 import { loadProgress, KEYS, readPref, writePref } from './prefs';
 import { unlockedColors } from './achievements';
-import { ACCENT_CHOICES, BASE_STYLES, CHARACTERS, COLLECTION_GROUPS, COLOR_CHOICES, FINISHES, characterDef, collectionLook, colorName, defaultAppearance, inkOn, itemName, type CollectionGroup } from './characters';
+import { CHARACTERS, COLOR_CHOICES, characterDef, characterImg, colorName, defaultAppearance, inkOn, knownCharacter } from './characters';
 import { escapeHtml } from './view';
-import { webglAvailable } from './webgl';
-import { load3d } from './lazy3d';
-import type { CharacterPreview } from './three/characters3d';
-
-// reparto di pedine mostrato: quelle classiche o un reparto delle pedine da collezione
-type LookFamily = 'classic' | CollectionGroup;
-const FAMILIES: LookFamily[] = ['classic', ...COLLECTION_GROUPS];
-function familyOf(characterId: string): LookFamily {
-  return characterDef(characterId).collection ?? 'classic';
-}
 
 // aspetto scelto per ciascuno dei posti (ricordato per la prossima partita)
 export const setupLooks: Appearance[] = loadLooks();
@@ -31,9 +21,8 @@ function loadLooks(): Appearance[] {
   }
   return Array.from({ length: DEMO_MAX_PLAYERS }, (_, i) => {
     const look = { ...defaultAppearance(i), ...(Array.isArray(saved) ? saved[i] : {}) };
-    // un personaggio sconosciuto torna a quello predefinito
-    if (!CHARACTERS.some((c) => c.id === look.character)) return defaultAppearance(i);
-    if (look.item && !(look.item in characterDef(look.character).items)) look.item = '';
+    // una pedina che non c'è più (cavalieri, robot, statuette…) torna a quella illustrata del posto, col suo colore
+    if (!knownCharacter(look.character)) return { ...defaultAppearance(i), color: look.color };
     return look;
   });
 }
@@ -50,13 +39,6 @@ export interface PickerHost {
 
 let host: PickerHost | null = null;
 let editingSeat: number | null = null;
-let family: LookFamily = 'classic';
-let preview: CharacterPreview | null = null;
-
-export function destroyPreview(): void {
-  preview?.dispose();
-  preview = null;
-}
 
 function dialogEl(): HTMLDialogElement | null {
   return document.querySelector<HTMLDialogElement>('.look-dialog');
@@ -64,7 +46,7 @@ function dialogEl(): HTMLDialogElement | null {
 
 // Pulsante rotondo con la pedina, usato nei posti e nella finestra.
 export function avatarHtml(look: Appearance): string {
-  return `<span class="avatar" style="--c:${look.color}" aria-hidden="true">${characterDef(look.character).emoji}</span>`;
+  return `<span class="avatar" style="--c:${look.color}" aria-hidden="true">${characterImg(look.character)}</span>`;
 }
 
 // Scheletro della finestra: si mette una volta nella pagina, il contenuto si riempie all'apertura.
@@ -107,70 +89,29 @@ function colorsHtml(look: Appearance): string {
     .map((col) => {
       const owner = seats.find((j) => j !== editingSeat && setupLooks[j].color === col);
       const label = owner === undefined ? colorName(col) : t('look.takenBy', { color: colorName(col), name: host!.nameOf(owner) });
-      const mark = owner === undefined ? '' : `<span class="swatch-owner" style="color:${inkOn(col)}" aria-hidden="true">${characterDef(setupLooks[owner].character).emoji}</span>`;
+      const mark = owner === undefined ? '' : `<span class="swatch-owner" style="color:${inkOn(col)}" aria-hidden="true">${characterImg(setupLooks[owner].character)}</span>`;
       return `<button type="button" class="swatch" role="radio" aria-checked="${col === look.color}" data-color="${col}" style="background:${col}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${mark}</button>`;
     })
     .join('');
 }
 
-// Scelta tra poche opzioni fisse, mostrate tutte come pastiglie.
-function chips(attr: string, label: string, options: { value: string; text: string }[], current: string): string {
-  return `<div class="look-field"><span class="look-label" id="lbl-${attr}">${label}</span>
-    <div class="look-group" role="radiogroup" aria-labelledby="lbl-${attr}">
-      ${options.map((o) => `<button type="button" class="chip-btn" role="radio" aria-checked="${o.value === current}" data-${attr}="${o.value}">${o.text}</button>`).join('')}
-    </div></div>`;
-}
-
-function detailsHtml(look: Appearance): string {
-  const def = characterDef(look.character);
-  if (def.collection) {
-    const extra = collectionLook(look);
-    return `<section class="look-section"><h3>${t('look.details')}</h3>
-      ${chips('finish', t('look.finish'), FINISHES.map((f) => ({ value: f, text: t(`finish.${f}` as MsgKey) })), extra.finish)}
-      ${chips('base-style', t('look.base'), BASE_STYLES.map((b) => ({ value: b, text: t(`base.${b}` as MsgKey) })), extra.baseStyle)}
-      <div class="look-field"><span class="look-label" id="lbl-accent">${t('look.accent')}</span>
-        <div class="look-group swatches" role="radiogroup" aria-labelledby="lbl-accent">
-          ${ACCENT_CHOICES.map((col, k) => `<button type="button" class="swatch" role="radio" aria-checked="${col === extra.accentColor}" data-accent="${col}" style="background:${col}" title="${t(`accent.${k}` as MsgKey)}" aria-label="${t(`accent.${k}` as MsgKey)}"></button>`).join('')}
-        </div></div>
-    </section>`;
-  }
-  const items = Object.keys(def.items);
-  if (!def.hat && !def.cape && !items.length) return '';
-  return `<section class="look-section"><h3>${t('look.details')}</h3>
-    <div class="look-toggles">
-      ${def.hat ? `<label class="check"><input type="checkbox" data-hat ${look.hat ? 'checked' : ''}> ${t('look.hat')}</label>` : ''}
-      ${def.cape ? `<label class="check"><input type="checkbox" data-cape ${look.cape ? 'checked' : ''}> ${t('look.cape')}</label>` : ''}
-    </div>
-    ${items.length ? chips('item', t('look.inHand'), [{ value: '', text: t('look.nothing') }, ...items.map((id) => ({ value: id, text: itemName(id) }))], look.item ?? '') : ''}
-  </section>`;
-}
-
 function controlsHtml(look: Appearance): string {
-  const shown = CHARACTERS.filter((c) => familyOf(c.id) === family);
   return `
     <section class="look-section">
       <h3 id="lbl-piece">${t('look.piece')}</h3>
-      <div class="look-families" role="group" aria-label="${t('look.piece')}">
-        ${FAMILIES.map((f) => {
-          const n = CHARACTERS.filter((c) => familyOf(c.id) === f).length;
-          const mine = familyOf(look.character) === f;
-          return `<button type="button" class="family-btn${mine ? ' has-choice' : ''}" aria-pressed="${f === family}" data-look-family="${f}">${t(`look.family.${f}` as MsgKey)} <small>${n}</small></button>`;
-        }).join('')}
-      </div>
       <div class="look-grid" role="radiogroup" aria-labelledby="lbl-piece">
-        ${shown.map((c) => `<button type="button" class="look-tile" role="radio" aria-checked="${c.id === look.character}" data-character="${c.id}"><span class="tile-emoji" aria-hidden="true">${c.emoji}</span><span class="tile-name">${c.label}</span></button>`).join('')}
+        ${CHARACTERS.map((c) => `<button type="button" class="look-tile" role="radio" aria-checked="${c.id === look.character}" data-character="${c.id}">${characterImg(c.id, 'tile-img')}<span class="tile-name">${c.label}</span></button>`).join('')}
       </div>
     </section>
     <section class="look-section">
       <h3 id="lbl-color">${t('look.color')}</h3>
       <div class="look-group swatches" role="radiogroup" aria-labelledby="lbl-color">${colorsHtml(look)}</div>
       <p class="hint">${t('look.swapHint')}</p>
-    </section>
-    ${detailsHtml(look)}`;
+    </section>`;
 }
 
 // Chiave per ritrovare, dopo aver ridisegnato, il controllo che aveva il focus.
-const KEY_ATTRS = ['data-character', 'data-color', 'data-accent', 'data-finish', 'data-base-style', 'data-item', 'data-look-family', 'data-hat', 'data-cape', 'data-look-seat'];
+const KEY_ATTRS = ['data-character', 'data-color', 'data-look-seat'];
 function focusKey(el: Element | null): string | null {
   if (!el) return null;
   const attr = KEY_ATTRS.find((a) => el.hasAttribute(a));
@@ -199,31 +140,12 @@ function render(): void {
   showPreview();
 }
 
-// Anteprima: 3D se si può (three.js si scarica la prima volta), altrimenti l'emoji grande.
+// Anteprima: la figurina grande su un piedistallo del colore del giocatore.
 function showPreview(): void {
   const dlg = dialogEl();
   if (!dlg || editingSeat === null) return;
   const box = dlg.querySelector<HTMLElement>('#look-preview')!;
-  const seat = editingSeat;
-  const emoji = () => {
-    box.innerHTML = `<span class="look-emoji">${characterDef(setupLooks[seat].character).emoji}</span>`;
-  };
-  if (!webglAvailable()) {
-    emoji();
-    return;
-  }
-  if (!preview && !box.querySelector('canvas')) box.innerHTML = `<span class="look-loading">${t('look.loading')}</span>`;
-  void load3d()
-    .then((m) => {
-      // nel frattempo la finestra potrebbe essere stata chiusa o passata a un altro posto
-      if (editingSeat !== seat || !dlg.open) return;
-      if (!preview) {
-        box.innerHTML = '';
-        preview = new m.CharacterPreview(box);
-      }
-      void preview.show(setupLooks[seat]);
-    })
-    .catch(emoji);
+  box.innerHTML = `<span class="look-figure"><span class="look-plinth"></span>${characterImg(setupLooks[editingSeat].character, 'look-figure-img')}</span>`;
 }
 
 function save(): void {
@@ -234,12 +156,6 @@ function setLook(change: Partial<Appearance>): void {
   if (editingSeat === null) return;
   const seat = editingSeat;
   const look = { ...setupLooks[seat], ...change };
-  if (change.character) {
-    const def = characterDef(change.character);
-    look.item = def.defaultItem;
-    // pedina da collezione: si parte dai suoi dettagli proposti
-    if (def.collection) Object.assign(look, collectionLook({ ...look, accentColor: def.defaultAccent }));
-  }
   // colore già usato da un altro: i due giocatori se lo scambiano
   if (change.color) {
     const other = setupLooks.findIndex((l, j) => j !== seat && l.color === change.color);
@@ -254,19 +170,15 @@ function setLook(change: Partial<Appearance>): void {
   render();
 }
 
-// Una pedina a caso, con dettagli a caso se è da collezione (il colore resta).
+// Una pedina a caso (il colore resta).
 function randomLook(): void {
-  const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
   const current = editingSeat === null ? '' : setupLooks[editingSeat].character;
-  const def = pick(CHARACTERS.filter((c) => c.id !== current));
-  family = familyOf(def.id);
-  setLook({ character: def.id });
-  if (def.collection) setLook({ finish: pick(FINISHES), baseStyle: pick(BASE_STYLES), accentColor: pick(ACCENT_CHOICES) });
+  const others = CHARACTERS.filter((c) => c.id !== current);
+  setLook({ character: others[Math.floor(Math.random() * others.length)].id });
 }
 
 function switchSeat(seat: number): void {
   editingSeat = seat;
-  family = familyOf(setupLooks[seat].character);
   render();
 }
 
@@ -274,7 +186,6 @@ function switchSeat(seat: number): void {
 export function initPicker(h: PickerHost): void {
   host = h;
   editingSeat = null;
-  destroyPreview();
   const dlg = dialogEl();
   if (!dlg) return;
   dlg.addEventListener('click', (e) => {
@@ -288,15 +199,8 @@ export function initPicker(h: PickerHost): void {
     if (b.hasAttribute('data-look-done') || b.hasAttribute('data-look-close')) dlg.close();
     else if (b.hasAttribute('data-look-random')) randomLook();
     else if (b.dataset.lookSeat) switchSeat(Number(b.dataset.lookSeat));
-    else if (b.dataset.lookFamily) {
-      family = b.dataset.lookFamily as LookFamily;
-      render();
-    } else if (b.dataset.character) setLook({ character: b.dataset.character });
+    else if (b.dataset.character) setLook({ character: b.dataset.character });
     else if (b.dataset.color) setLook({ color: b.dataset.color });
-    else if (b.dataset.accent) setLook({ accentColor: b.dataset.accent });
-    else if (b.dataset.finish) setLook({ finish: b.dataset.finish as FinishId });
-    else if (b.dataset.baseStyle) setLook({ baseStyle: b.dataset.baseStyle as BaseStyleId });
-    else if (b.dataset.item !== undefined) setLook({ item: b.dataset.item });
   });
   // nei gruppi di scelte (pedine, colori, finiture…) le frecce passano all'opzione vicina e la scelgono
   dlg.addEventListener('keydown', (e) => {
@@ -310,15 +214,9 @@ export function initPicker(h: PickerHost): void {
     next.focus();
     next.click();
   });
-  dlg.addEventListener('change', (e) => {
-    const el = e.target as HTMLInputElement;
-    if (el.hasAttribute('data-hat')) setLook({ hat: el.checked });
-    else if (el.hasAttribute('data-cape')) setLook({ cape: el.checked });
-  });
   dlg.addEventListener('close', () => {
     const seat = editingSeat;
     editingSeat = null;
-    destroyPreview();
     dlg.querySelector('#look-preview')!.innerHTML = '';
     // il focus torna sulla pedina del posto che si stava modificando
     if (seat !== null) document.querySelector<HTMLElement>(`[data-look="${seat}"]`)?.focus();
@@ -329,7 +227,6 @@ export function openPicker(seat: number): void {
   const dlg = dialogEl();
   if (!dlg) return;
   editingSeat = seat;
-  family = familyOf(setupLooks[seat].character);
   if (!dlg.open) dlg.showModal();
   dlg.querySelector<HTMLElement>('.look-body')!.scrollTop = 0;
   render();
@@ -340,5 +237,4 @@ export function openPicker(seat: number): void {
 export function closePicker(): void {
   const dlg = dialogEl();
   if (dlg?.open) dlg.close();
-  else destroyPreview();
 }

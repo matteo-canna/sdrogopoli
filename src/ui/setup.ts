@@ -9,7 +9,7 @@ import { escapeHtml } from './view';
 import { renderIntro } from './intro';
 import { buildLabel } from './build';
 import { renderLeaderboard } from './summary';
-import { colorName, characterDef } from './characters';
+import { colorName, characterDef, characterImg } from './characters';
 import { boardTitle, getLang, t, tn, type MsgKey } from '../i18n';
 import { KEYS, loadLeaderboard, loadProgress, parseProgress, readPref, saveLeaderboard, savePreset, saveProgress, writePref } from './prefs';
 import { ACHIEVEMENTS, achievementText, achievementTitle, EXTRA_COLORS, titleLabel, unlockedTitles } from './achievements';
@@ -47,8 +47,8 @@ export interface SetupChoice {
   boardId?: string;
 }
 
-import { avatarHtml, closePicker, destroyPreview, initPicker, openPicker, pickerDialogHtml, setupLooks } from './lookPicker';
-export { setupLooks, destroyPreview };
+import { avatarHtml, closePicker, initPicker, openPicker, pickerDialogHtml, setupLooks } from './lookPicker';
+export { setupLooks };
 
 // I tabelloni da scegliere: quelli del gioco (con illustrazione) e quelli fatti con l'editor in questo browser.
 function boardListHtml(checked = currentBoard()): string {
@@ -120,7 +120,7 @@ function lookButton(i: number, name: string): string {
   const look = setupLooks[i];
   const def = characterDef(look.character);
   return `<button type="button" class="look-btn" data-look="${i}" style="--c:${look.color}" aria-haspopup="dialog"
-    title="${t('look.choose')}" aria-label="${escapeHtml(t('look.seatLabel', { player: name, name: def.label, color: colorName(look.color) }))}"><span class="look-btn-emoji" aria-hidden="true">${def.emoji}</span><span class="look-btn-edit" aria-hidden="true">✏️</span></button>`;
+    title="${t('look.choose')}" aria-label="${escapeHtml(t('look.seatLabel', { player: name, name: def.label, color: colorName(look.color) }))}"><span class="look-btn-emoji" aria-hidden="true" data-piece="${def.id}">${characterImg(def.id)}</span><span class="look-btn-edit" aria-hidden="true">✏️</span></button>`;
 }
 
 // Nome mostrato del posto i: quello scritto o quello proposto.
@@ -139,9 +139,10 @@ function refreshSeat(i: number): void {
   const btn = row.querySelector<HTMLElement>('.look-btn')!;
   btn.style.setProperty('--c', look.color);
   btn.setAttribute('aria-label', t('look.seatLabel', { player: seatName(i), name: def.label, color: colorName(look.color) }));
-  const emoji = btn.querySelector('.look-btn-emoji')!;
-  if (emoji.textContent !== def.emoji) {
-    emoji.textContent = def.emoji;
+  const emoji = btn.querySelector<HTMLElement>('.look-btn-emoji')!;
+  if (emoji.dataset.piece !== def.id) {
+    emoji.dataset.piece = def.id;
+    emoji.innerHTML = characterImg(def.id);
     // saltello della pedina appena cambiata (la classe si toglie e si rimette per ripartire)
     btn.classList.remove('bump');
     void btn.offsetWidth;
@@ -508,7 +509,7 @@ export function renderSetup(
       </section>
       <footer class="credits">
         <p>🆓 ${t('footer.free')}</p>
-        <p>${t('footer.characters')} <a href="https://kaylousberg.com" target="_blank" rel="noopener">KayKit ${t('credits.by')} Kay Lousberg</a> (CC0) · ${t('footer.version', { v: buildLabel() })} · <button type="button" class="link" data-credits>${t('footer.credits')}</button> · <button type="button" class="link" data-settings>⚙️ ${t('settings.title')}</button> · <a href="${reportUrl(null, 'iniziale')}" target="_blank" rel="noopener">${t('report.link')}</a></p>
+        <p>${t('footer.version', { v: buildLabel() })} · <button type="button" class="link" data-credits>${t('footer.credits')}</button> · <button type="button" class="link" data-settings>⚙️ ${t('settings.title')}</button> · <a href="${reportUrl(null, 'iniziale')}" target="_blank" rel="noopener">${t('report.link')}</a></p>
       </footer>
       <dialog class="credits-dialog" aria-labelledby="credits-title">
         <h2 id="credits-title">${t('footer.credits')}</h2>
@@ -516,7 +517,6 @@ export function renderSetup(
         <h3>${t('credits.inside')}</h3>
         <ul>
           <li><strong>${t('credits.originalTitle')}</strong>: ${t('credits.original')}</li>
-          <li><strong>${t('credits.charactersTitle')}</strong>: <a href="https://kaylousberg.com" target="_blank" rel="noopener">KayKit Adventurers ${t('credits.by')} Kay Lousberg</a>, ${t('credits.cc0')}</li>
           <li><strong>${t('credits.graphicsTitle')}</strong>: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, ${t('credits.mit')}</li>
           <li><strong>${t('credits.onlineTitle')}</strong>: <a href="https://github.com/dmotz/trystero" target="_blank" rel="noopener">Trystero</a>, ${t('credits.mit')} ${t('credits.online')}</li>
         </ul>

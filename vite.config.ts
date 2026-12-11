@@ -18,7 +18,7 @@ function offline(): Plugin {
     name: 'gioco-folle-offline',
     apply: 'build',
     generateBundle(_options, bundle) {
-      // subito in memoria: la pagina e il 2D. La grafica 3D (three.js e personaggi) si salva
+      // subito in memoria: la pagina, il 2D e le figurine delle pedine. La grafica 3D (three.js) si salva
       // la prima volta che si usa, così chi gioca in 2D non la scarica.
       const staticChunks = new Set<string>();
       const visit = (name: string) => {
@@ -31,10 +31,9 @@ function offline(): Plugin {
       const precache = Object.values(bundle)
         .filter((c) => (c.type === 'chunk' ? staticChunks.has(c.fileName) : !c.fileName.endsWith('.map')))
         .map((c) => c.fileName);
-      const files = ['./', ...precache, ...publicFiles().filter((f) => !f.startsWith('characters/') && f !== 'icone/anteprima.png'), 'licenze.txt'];
+      const files = ['./', ...precache, ...publicFiles().filter((f) => f !== 'icone/anteprima.png'), 'licenze.txt'];
       const later = [
         ...Object.values(bundle).filter((c) => c.type === 'chunk' && !staticChunks.has(c.fileName)).map((c) => c.fileName),
-        ...publicFiles().filter((f) => f.endsWith('.glb')),
       ];
       const template = readFileSync('src/sw.js', 'utf8');
       const hash = createHash('sha256').update(template);
@@ -74,13 +73,7 @@ function offline(): Plugin {
         '',
         '-'.repeat(60),
         '',
-        'Personaggi 3D: KayKit Adventurers Character Pack di Kay Lousberg, licenza CC0:',
-        '',
-        readFileSync('public/characters/LICENSE-KayKit.txt', 'utf8').trim(),
-        '',
-        '-'.repeat(60),
-        '',
-        "Icone, tabellone, testi, suoni e musica sono originali di Gioco Folle!",
+        "Pedine illustrate, icone, tabellone, testi, suoni e musica sono originali di Gioco Folle!",
         '',
       ].join('\n');
       this.emitFile({ type: 'asset', fileName: 'licenze.txt', source: licenses });

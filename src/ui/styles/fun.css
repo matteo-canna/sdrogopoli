@@ -345,7 +345,7 @@
 @keyframes fade-in { from { opacity: 0; } }
 .setup .look-tile { transition: transform 0.18s, border-color 0.18s; background: #14261d; }
 .setup .look-tile:not(:disabled):hover { transform: translateY(-2px); }
-.look-tile[aria-checked="true"] .tile-emoji { animation: bump 0.5s var(--bounce); }
+.look-tile[aria-checked="true"] .tile-img { animation: bump 0.5s var(--bounce); }
 .setup .look-dialog .swatch { transition: transform 0.18s; }
 .setup .look-dialog .swatch:not(:disabled):hover { transform: scale(1.12); }
 .setup .look-dialog .swatch[aria-checked="true"] { transform: scale(1.1); box-shadow: 0 0 0 3px var(--gold); }

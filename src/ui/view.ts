@@ -1,7 +1,7 @@
 // Funzioni di rendering: trasformano lo stato del motore in HTML.
 import { board, cards } from '../data';
 import { actingPlayer, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
-import { inkOn, playerColor, playerMarks } from './characters';
+import { appearanceOf, characterImg, inkOn, playerColor, playerMarks } from './characters';
 import { deckName, cardOption, cardText, spaceName, t, text, tn, type MsgKey } from '../i18n';
 
 // Dischetto con il colore e la sigla del giocatore (la sigla lo distingue anche senza colori).
@@ -122,11 +122,12 @@ export function renderBoard(state: GameState, selected: string | null): string {
     const own = state.ownership[space.id];
     const color = groupColor(space);
     const here = state.players.filter((p) => !p.bankrupt && p.position === i);
-    // pedine grandi con la sigla; quella di chi è di turno ha un anello
+    // figurine delle pedine su una basetta del colore del giocatore, con la sigla (per chi non
+    // distingue i colori); quella di chi è di turno saltella
     const tokens = here
       .map((p) => {
         const c = playerColor(p);
-        return `<span class="pawn ${p.id === state.current && state.phase !== 'gameOver' ? 'now' : ''}" style="background:${c};color:${inkOn(c)}" title="${escapeHtml(p.name)}">${escapeHtml(marks[p.id])}</span>`;
+        return `<span class="pawn art ${p.id === state.current && state.phase !== 'gameOver' ? 'now' : ''}" style="--c:${c}" title="${escapeHtml(p.name)}">${characterImg(appearanceOf(p).character, 'pawn-img')}<span class="pawn-mark" style="background:${c};color:${inkOn(c)}">${escapeHtml(marks[p.id])}</span></span>`;
       })
       .join('');
     const owner = own ? playerBadge(state, own.owner, 'owner') : '';

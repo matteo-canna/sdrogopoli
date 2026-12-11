@@ -1,7 +1,7 @@
 // Quello che arriva dagli altri dispositivi non è affidabile: nomi e aspetto si ripuliscono.
 import { DEMO_MAX_PLAYERS, type Appearance } from '../engine';
 import { REMATCH_TIMEOUT_MS } from './protocol';
-import { CHARACTERS, COLOR_CHOICES, collectionLook, defaultAppearance } from '../ui/characters';
+import { CHARACTERS, COLOR_CHOICES, defaultAppearance } from '../ui/characters';
 
 export const MAX_NAME = 20;
 
@@ -19,11 +19,10 @@ export function cleanLook(raw: unknown, seat: number): Appearance {
   return {
     character: def.id,
     color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : base.color,
-    hat: r.hat !== false,
-    cape: r.cape !== false,
-    item: typeof r.item === 'string' && (r.item === '' || r.item in def.items) ? r.item : def.defaultItem,
-    // pedine da collezione: finitura, dettagli e basetta (valori sconosciuti tornano a quelli proposti)
-    ...(def.collection ? collectionLook({ ...r, character: def.id } as Appearance) : {}),
+    // campi delle vecchie pedine: restano per compatibilità con le versioni precedenti
+    hat: true,
+    cape: true,
+    item: '',
   };
 }
 

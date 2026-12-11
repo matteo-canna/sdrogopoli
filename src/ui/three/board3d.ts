@@ -564,7 +564,7 @@ export class Board3D {
     const active = this.tokens[this.currentPlayer]?.mesh;
     this.marker.visible = !!active && active.visible;
     if (active) {
-      const top = (this.tokens[this.currentPlayer]?.character ? CHARACTER_HEIGHT * 1.45 + 0.15 : 0.75) * tokenScale(this.playerCount);
+      const top = (this.tokens[this.currentPlayer]?.character ? CHARACTER_HEIGHT * 1.7 + 0.15 : 0.75) * tokenScale(this.playerCount);
       this.marker.position.set(active.position.x, active.position.y + top + Math.sin(this.clock.elapsedTime * 3) * 0.06, active.position.z);
       this.marker.rotation.y += dt * 1.5;
     }
