@@ -140,7 +140,7 @@ function deed(c: string): string {
 // casetta e albergo in prospettiva, come i pezzi di legno sul tavolo
 function piece(c: string, wide = false): string {
   const w = wide ? 70 : 40;
-  return `<svg viewBox="0 0 ${w + 30} 70"><path d="M4 ${30} l${w / 2} -24 l${w / 2} 24 v34 h-${w} Z" fill="${c}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${w + 4} 30 l22 -12 v34 l-22 12 Z" fill="${c}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${w + 4} 30 l22 -12 l-${w / 2} -18 l-${w / 2 - 22} 6 Z" fill="${c}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${w + 4} 30 l22 -12 v34 l-22 12 Z" fill="rgba(0,0,0,.25)"/><path d="M${w + 4} 30 l22 -12 l-${w / 2} -18 l-${w / 2 - 22} 6 Z" fill="rgba(0,0,0,.12)"/></svg>`;
+  return `<svg viewBox="0 0 ${w + 30} 70"><path d="M4 ${30} l${w / 2} -24 l${w / 2} 24 v34 h-${w} Z" fill="${c}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${w + 4} 30 l22 -12 v34 l-22 12 Z" fill="${c}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${w + 4} 30 l22 -12 l-${w / 2} -18 l${22 - w / 2} 6 Z" fill="${c}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${w + 4} 30 l22 -12 v34 l-22 12 Z" fill="rgba(0,0,0,.25)"/><path d="M${w + 4} 30 l22 -12 l-${w / 2} -18 l${22 - w / 2} 6 Z" fill="rgba(0,0,0,.12)"/></svg>`;
 }
 
 function pawnPiece(c: string): string {
