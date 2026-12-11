@@ -239,7 +239,7 @@ export function withPrice<T extends Space>(space: T, price: number): T {
   out.mortgage = Math.floor(price / 2);
   if (out.type === 'property' || out.type === 'station') {
     const rent = out.rent.map((r) => Math.max(1, Math.round(r * k)));
-    if (out.type === 'property') for (let i = 1; i < rent.length; i++) rent[i] = Math.max(rent[i], rent[i - 1] + 1);
+    for (let i = 1; i < rent.length; i++) rent[i] = Math.max(rent[i], rent[i - 1] + 1);
     (out as { rent: number[] }).rent = rent;
   }
   return out;

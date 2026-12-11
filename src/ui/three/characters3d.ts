@@ -1,4 +1,4 @@
-// Personaggi 3D animati usati come pedine (modelli KayKit, CC0).
+// Personaggi 3D animati usati come pedine (modelli KayKit, CC0) e anteprima da studio.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { Appearance } from '../../engine';
 import { characterDef } from '../characters';
 import { motionReduced } from '../motion';
-import { getStudioEnvMap } from './materials';
+import { brushedBumpTex, getStudioEnvMap, woodTex } from './materials';
 
 // altezza del modello originale (circa 2,4 unità) ridotta a quella di una pedina
 const MODEL_HEIGHT = 2.4;
@@ -18,22 +18,34 @@ const CLIPS: Record<Pose, string> = {
   jump: 'Jump_Full_Short',
   cheer: 'Cheer',
   defeat: 'Death_A',
-  // seduto per terra in Caserma
   sit: 'Sit_Floor_Idle',
-  // colpito: quando paga
   hit: 'Hit_A',
-  // gesto con la mano: quando incassa
   collect: 'Interact',
-  // usa un attrezzo: quando costruisce
   build: 'Use_Item',
 };
-// Reazioni brevi agli eventi: finite, si torna alla posa di base.
 export type Reaction = 'cheer' | 'hit' | 'collect' | 'build';
 const ONCE: Pose[] = ['jump', 'defeat', 'hit', 'collect', 'build'];
 
-// i modelli sono compressi con gltfpack (Meshopt): vedi scripts/comprimi-modelli.sh
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<GLTF>>();
+
+let sharedContactShadow: THREE.CanvasTexture | null = null;
+function contactShadowTex(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (sharedContactShadow) return sharedContactShadow;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(64, 64, 12, 64, 64, 62);
+  g.addColorStop(0, 'rgba(10, 18, 14, 0.42)');
+  g.addColorStop(0.55, 'rgba(10, 18, 14, 0.2)');
+  g.addColorStop(1, 'rgba(10, 18, 14, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  sharedContactShadow = new THREE.CanvasTexture(c);
+  return sharedContactShadow;
+}
 
 // Carica un modello una sola volta (le pedine uguali ne condividono i dati).
 export function loadModel(characterId: string): Promise<GLTF> {
@@ -41,16 +53,12 @@ export function loadModel(characterId: string): Promise<GLTF> {
   let p = cache.get(def.id);
   if (!p) {
     p = loader.loadAsync(`${import.meta.env.BASE_URL}characters/${def.file}`);
-    // se il caricamento fallisce si potrà riprovare
     p.catch(() => cache.delete(def.id));
     cache.set(def.id, p);
   }
   return p;
 }
 
-// Un personaggio pronto per la scena, con le sue animazioni.
-// Quello che il gioco si aspetta da una pedina-personaggio: lo danno sia il modello scaricato
-// (CharacterModel) sia le figure costruite con forme semplici (FigureModel in figures.ts).
 export interface Piece {
   readonly root: THREE.Group;
   readonly reacting: boolean;
@@ -66,11 +74,10 @@ export class CharacterModel implements Piece {
   private mixer: THREE.AnimationMixer;
   private actions = new Map<Pose, THREE.AnimationAction>();
   private pose: Pose | null = null;
-  // posa a cui tornare dopo una reazione
   private basePose: Pose = 'idle';
   private reactionUntil = 0;
   private time = 0;
-  private base: THREE.Mesh;
+  private ownedMeshes: THREE.Mesh[] = [];
 
   constructor(gltf: GLTF, look: Appearance, height: number) {
     const def = characterDef(look.character);
@@ -81,33 +88,64 @@ export class CharacterModel implements Piece {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
-      // nei modelli compressi la mesh sta in un figlio senza nome (il caricatore lo chiama "mesh_N")
-      // del nodo che porta il nome: userData.name c'è solo sui nodi con un nome nel file
+      mesh.receiveShadow = true;
       const named = o.userData.name ? o : (o.parent ?? o);
-      // le mesh attaccate alle mani (handslot) sono armi e oggetti: si vede solo quello scelto
       const inHand = named.parent?.name.startsWith('handslot') ?? false;
       if (inHand) mesh.visible = named.name === look.item;
       else if (named.name === def.hat) mesh.visible = look.hat;
       else if (named.name === def.cape) {
         mesh.visible = look.cape;
-        // il mantello prende il colore del giocatore
         const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-        mat.color = tint.clone().lerp(new THREE.Color(0xffffff), 0.15);
+        mat.color = tint.clone().lerp(new THREE.Color(0xffffff), 0.12);
+        mat.roughness = 0.58;
+        mat.metalness = 0.08;
         mesh.material = mat;
       }
     });
     this.root.add(model);
 
-    // base colorata sotto i piedi: si riconosce il giocatore anche da lontano
-    const base = (this.base = new THREE.Mesh(
-      new THREE.CylinderGeometry(height * 0.3, height * 0.33, height * 0.06, 32),
-      new THREE.MeshStandardMaterial({ color: tint, roughness: 0.35, metalness: 0.1 }),
-    ));
-    base.position.y = height * 0.03;
+    // Base smaltata con anello in ottone spazzolato + morbida ombra di contatto a terra
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(height * 0.295, height * 0.32, height * 0.068, 32),
+      new THREE.MeshPhysicalMaterial({
+        color: tint,
+        roughness: 0.28,
+        metalness: 0.14,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.12,
+      }),
+    );
+    base.name = 'base';
+    base.position.y = height * 0.034;
     base.castShadow = true;
     base.receiveShadow = true;
     this.root.add(base);
-    model.position.y = height * 0.06;
+    this.ownedMeshes.push(base);
+
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(height * 0.312, height * 0.019, 10, 32),
+      new THREE.MeshStandardMaterial({ color: 0xd9a84c, roughness: 0.22, metalness: 0.92 }),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = height * 0.022;
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    this.root.add(rim);
+    this.ownedMeshes.push(rim);
+
+    const shadowTex = contactShadowTex();
+    if (shadowTex) {
+      const disk = new THREE.Mesh(
+        new THREE.CircleGeometry(height * 0.42, 24),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+      );
+      disk.rotation.x = -Math.PI / 2;
+      disk.position.y = 0.004;
+      this.root.add(disk);
+      this.ownedMeshes.push(disk);
+    }
+
+    model.position.y = height * 0.068;
 
     this.mixer = new THREE.AnimationMixer(model);
     for (const pose of Object.keys(CLIPS) as Pose[]) {
@@ -123,7 +161,6 @@ export class CharacterModel implements Piece {
     this.play('idle', 0);
   }
 
-  // Passa dolcemente a un'altra animazione.
   play(pose: Pose, fade = 0.2): void {
     if (pose === this.pose) return;
     const next = this.actions.get(pose);
@@ -139,20 +176,16 @@ export class CharacterModel implements Piece {
     return this.pose;
   }
 
-  // Posa continua (fermo, cammina, seduto…): una reazione in corso la rimanda alla fine.
-  // Con interrupt la reazione si interrompe subito (per esempio quando deve camminare).
   setBase(pose: Pose, fade = 0.2, interrupt = false): void {
     this.basePose = pose;
     if (interrupt) this.reactionUntil = 0;
     if (this.time >= this.reactionUntil) this.play(pose, fade);
   }
 
-  // Reazione breve a un evento (comprare, pagare, incassare, costruire).
   react(reaction: Reaction): void {
     const action = this.actions.get(reaction);
     if (!action) return;
     this.play(reaction, 0.15);
-    // l'esultanza gira in tondo: ne basta un giro e mezzo
     const seconds = reaction === 'cheer' ? Math.min(action.getClip().duration * 1.5, 2.5) : action.getClip().duration;
     this.reactionUntil = this.time + seconds;
   }
@@ -172,14 +205,14 @@ export class CharacterModel implements Piece {
 
   dispose(): void {
     this.mixer.stopAllAction();
-    // le geometrie del modello sono condivise con le altre copie: si libera solo la base
-    this.base.geometry.dispose();
-    (this.base.material as THREE.Material).dispose();
+    for (const m of this.ownedMeshes) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
   }
 }
 
 export async function createCharacter(look: Appearance, height: number): Promise<Piece> {
-  // figure e pedine da collezione stanno in moduli a parte: chi non le sceglie non li scarica nemmeno
   if (characterDef(look.character).collection) {
     const { CollectionModel } = await import('./collection');
     return new CollectionModel(look, height);
@@ -192,19 +225,19 @@ export async function createCharacter(look: Appearance, height: number): Promise
   return new CharacterModel(gltf, look, height);
 }
 
-// Anteprima di un personaggio che gira su sé stesso (schermata di personalizzazione).
+// Anteprima da studio fotografico: piattaforma girevole in noce e ottone + luci a 3 punti.
 export class CharacterPreview {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   private clock = new THREE.Clock();
   private character: Piece | null = null;
-  // ingombro della pedina da collezione mostrata (null = personaggio classico)
+  private turntable = new THREE.Group();
   private fit: { height: number; width: number } | null = null;
   private frame = 0;
   private request = 0;
   private resizeObserver: ResizeObserver;
-  // letto a ogni fotogramma: la scelta nelle impostazioni vale subito
+
   private get reduceMotion(): boolean {
     return motionReduced();
   }
@@ -213,13 +246,67 @@ export class CharacterPreview {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
-    // riflessi da studio fotografico: servono alle finiture metalliche delle pedine da collezione
+
+    // Ambiente IBL da studio + illuminazione a 3 punti (chiave calda, fill freddo, controluce oro)
     this.scene.environment = getStudioEnvMap(this.renderer);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f70, 2.2));
-    const sun = new THREE.DirectionalLight(0xffffff, 2);
-    sun.position.set(2, 4, 3);
-    this.scene.add(sun);
+    this.scene.add(new THREE.HemisphereLight(0xf6f9ff, 0x3b352c, 1.15));
+
+    const key = new THREE.DirectionalLight(0xfff6e8, 2.35);
+    key.position.set(2.4, 4.5, 3.2);
+    key.castShadow = true;
+    key.shadow.mapSize.set(512, 512);
+    key.shadow.bias = -0.0005;
+    key.shadow.camera.left = key.shadow.camera.bottom = -2.2;
+    key.shadow.camera.right = key.shadow.camera.top = 2.2;
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 14;
+    this.scene.add(key);
+
+    const fill = new THREE.DirectionalLight(0xbcd8ff, 0.85);
+    fill.position.set(-3.2, 2.1, 2.0);
+    this.scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(0xffdca0, 1.25);
+    rim.position.set(-0.6, 3.2, -3.5);
+    this.scene.add(rim);
+
+    // Piattaforma girevole da collezione in noce lucidato e anello d'ottone
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.06, 0.14, 40),
+      new THREE.MeshStandardMaterial({ map: woodTex('walnut'), roughness: 0.36, metalness: 0.08 }),
+    );
+    plinth.position.y = -0.075;
+    plinth.receiveShadow = true;
+    this.turntable.add(plinth);
+
+    const velvetTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.86, 0.86, 0.012, 40),
+      new THREE.MeshStandardMaterial({ color: 0x164234, roughness: 0.86, metalness: 0.02 }),
+    );
+    velvetTop.position.y = -0.004;
+    velvetTop.receiveShadow = true;
+    this.turntable.add(velvetTop);
+
+    const brassBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.94, 0.022, 12, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0xdca94a,
+        roughness: 0.22,
+        metalness: 0.94,
+        bumpMap: brushedBumpTex(),
+        bumpScale: 0.004,
+      }),
+    );
+    brassBand.rotation.x = Math.PI / 2;
+    brassBand.position.y = -0.015;
+    this.turntable.add(brassBand);
+    this.scene.add(this.turntable);
+
     this.frame3d();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -227,7 +314,6 @@ export class CharacterPreview {
     this.loop();
   }
 
-  // Sposta l'anteprima in un altro contenitore (quando l'editor viene ridisegnato).
   moveTo(container: HTMLElement): void {
     if (container === this.container) return;
     this.resizeObserver.unobserve(this.container);
@@ -237,7 +323,6 @@ export class CharacterPreview {
     this.resize();
   }
 
-  // Mostra un aspetto.
   async show(look: Appearance): Promise<void> {
     const req = ++this.request;
     try {
@@ -254,11 +339,15 @@ export class CharacterPreview {
       this.character = next;
       next.root.rotation.y = yaw;
       this.scene.add(next.root);
-      // le pedine da collezione hanno forme di ogni tipo (anche lunghe e basse): si inquadrano per intero
       if (characterDef(look.character).collection) {
         const size = new THREE.Box3().setFromObject(next.root).getSize(new THREE.Vector3());
         this.fit = { height: size.y, width: Math.hypot(size.x, size.z) };
-      } else this.fit = null;
+        const s = Math.max(0.85, Math.min(1.5, Math.max(size.x, size.z) * 0.72));
+        this.turntable.scale.set(s, 1, s);
+      } else {
+        this.fit = null;
+        this.turntable.scale.set(1, 1, 1);
+      }
       this.frame3d();
     } catch {
       /* anteprima non disponibile */
@@ -270,7 +359,10 @@ export class CharacterPreview {
     const dt = Math.min(this.clock.getDelta(), 0.1);
     if (this.character) {
       this.character.update(dt);
-      if (!this.reduceMotion) this.character.root.rotation.y += dt * 0.6;
+      if (!this.reduceMotion) {
+        this.character.root.rotation.y += dt * 0.55;
+        this.turntable.rotation.y = this.character.root.rotation.y;
+      }
     }
     this.renderer.render(this.scene, this.camera);
   };
@@ -284,17 +376,16 @@ export class CharacterPreview {
     this.frame3d();
   }
 
-  // Inquadratura: fissa per i personaggi classici, su misura per le pedine da collezione.
   private frame3d(): void {
     if (!this.fit) {
-      this.camera.position.set(0, 1.55, 4.6);
-      this.camera.lookAt(0, 1.1, 0);
+      this.camera.position.set(0, 1.5, 4.75);
+      this.camera.lookAt(0, 0.96, 0);
       return;
     }
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max((this.fit.height * 0.55) / tan, (this.fit.width * 0.5) / (tan * this.camera.aspect));
-    const cy = this.fit.height / 2;
-    this.camera.position.set(0, cy + dist * 0.18, dist);
+    const dist = Math.max((this.fit.height * 0.58) / tan, (this.fit.width * 0.54) / (tan * this.camera.aspect));
+    const cy = this.fit.height * 0.46;
+    this.camera.position.set(0, cy + dist * 0.2, dist * 1.05);
     this.camera.lookAt(0, cy, 0);
   }
 
@@ -302,6 +393,12 @@ export class CharacterPreview {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.character?.dispose();
+    this.turntable.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    });
     this.resizeObserver.disconnect();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

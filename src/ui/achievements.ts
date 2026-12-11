@@ -4,6 +4,18 @@
 import { completeGroups, LANDMARK_IDS, netWorth, sameTeam, SHARES_PER_GROUP, type GameContext, type GameState, type PlayerStats } from '../engine';
 import { t, type MsgKey } from '../i18n';
 
+export const MAX_HISTORY = 30;
+
+export interface MatchHistoryEntry {
+  date: string;
+  board: string;
+  won: boolean;
+  place: number;
+  players: number;
+  rounds: number;
+  worth: number;
+}
+
 // Quello che si tiene da parte di partita in partita (il profilo, B51).
 export interface Profile {
   games: number;
@@ -19,6 +31,8 @@ export interface Profile {
   winsByPreset: Record<string, number>;
   // vittorie online
   onlineWins: number;
+  // cronologia delle ultime 30 partite (opzionale per retrocompatibilità)
+  history?: MatchHistoryEntry[];
 }
 
 export function emptyProfile(): Profile {
@@ -127,18 +141,41 @@ export function newlyUnlocked(a: AchievementCtx, already: readonly string[]): Ac
 }
 
 // Il profilo dopo una partita finita.
-export function updateProfile(profile: Profile, a: Omit<AchievementCtx, 'profile'>, presetId: string): Profile {
+export function updateProfile(profile: Profile, a: Omit<AchievementCtx, 'profile'>, presetId: string, boardId?: string, now = new Date()): Profile {
   const next: Profile = { ...profile, winsByPreset: { ...profile.winsByPreset } };
+  const myWorth = netWorth(a.state, a.ctx, a.seat);
   next.games++;
-  next.bestWorth = Math.max(next.bestWorth, netWorth(a.state, a.ctx, a.seat));
+  next.bestWorth = Math.max(next.bestWorth, myWorth);
   next.rentReceived += a.stats.rentReceived;
   next.built += a.stats.built;
   next.trades += a.stats.trades;
   if (a.stats.jailVisits === 0) next.cleanGames++;
-  if (a.state.winner === a.seat) {
+  const isWin = a.state.winner === a.seat;
+  if (isWin) {
     next.wins++;
     next.winsByPreset[presetId] = (next.winsByPreset[presetId] ?? 0) + 1;
     if (a.online) next.onlineWins++;
+  }
+  if (boardId) {
+    const order = a.state.players
+      .map((p) => p.id)
+      .sort((x, y) => {
+        if (x === a.state.winner) return -1;
+        if (y === a.state.winner) return 1;
+        const wx = a.state.players[x].bankrupt ? -1 : netWorth(a.state, a.ctx, x);
+        const wy = a.state.players[y].bankrupt ? -1 : netWorth(a.state, a.ctx, y);
+        return wy - wx;
+      });
+    const entry: MatchHistoryEntry = {
+      date: now.toISOString().slice(0, 10),
+      board: boardId,
+      won: isWin,
+      place: Math.max(1, order.indexOf(a.seat) + 1),
+      players: a.state.players.length,
+      rounds: a.state.round,
+      worth: myWorth,
+    };
+    next.history = [entry, ...(profile.history ?? [])].slice(0, MAX_HISTORY);
   }
   return next;
 }

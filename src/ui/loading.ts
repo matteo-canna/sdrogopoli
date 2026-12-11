@@ -3,8 +3,8 @@
 import { loadingTips } from './intro';
 import { t } from '../i18n';
 
-// Tempo minimo, così la schermata non lampeggia, e massimo, così non resta mai bloccata.
-const MIN_MS = 900;
+// Tempo minimo, così la schermata si apprezza senza lampeggiare, e massimo, così non resta mai bloccata.
+const MIN_MS = 1450;
 const MAX_MS = 12000;
 
 export interface LoadingTask {
@@ -23,6 +23,7 @@ export async function runLoading(tasks: LoadingTask[]): Promise<void> {
   if (!splash) return;
   const bar = splash.querySelector<HTMLElement>('.splash-bar span');
   const status = splash.querySelector<HTMLElement>('.splash-status');
+  const pctEl = splash.querySelector<HTMLElement>('.splash-pct');
   const tip = splash.querySelector<HTMLElement>('.splash-tip');
   const started = performance.now();
   // un passo in più per il codice del gioco, che a questo punto è già arrivato
@@ -32,6 +33,7 @@ export async function runLoading(tasks: LoadingTask[]): Promise<void> {
     const pct = Math.round((done / total) * 100);
     splash.classList.add('determinate');
     if (bar) bar.style.width = `${pct}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
     splash.querySelector('.splash-bar')?.setAttribute('aria-valuenow', String(pct));
     if (status) status.textContent = label;
   };
@@ -39,11 +41,21 @@ export async function runLoading(tasks: LoadingTask[]): Promise<void> {
   const LOADING_TIPS = loadingTips();
 
   let tipIndex = Math.floor(Math.random() * LOADING_TIPS.length);
-  const showTip = () => {
-    if (tip) tip.textContent = `💡 ${LOADING_TIPS[tipIndex++ % LOADING_TIPS.length]}`;
+  const showTip = (animate = false) => {
+    if (!tip) return;
+    const next = `💡 ${LOADING_TIPS[tipIndex++ % LOADING_TIPS.length]}`;
+    if (!animate) {
+      tip.textContent = next;
+      return;
+    }
+    tip.classList.add('fading');
+    setTimeout(() => {
+      tip.textContent = next;
+      tip.classList.remove('fading');
+    }, 200);
   };
-  showTip();
-  const tipTimer = setInterval(showTip, 3500);
+  showTip(false);
+  const tipTimer = setInterval(() => showTip(true), 3500);
 
   const all = Promise.all(
     tasks.map((task) =>
