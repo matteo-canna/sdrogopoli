@@ -47,6 +47,13 @@ body:has(.game) { background: #0c2619; background-image: var(--tbl-felt); backgr
 
 /* centro del tabellone 2D */
 .game .center {
+  --ink: #1a211d;
+  --muted: #394a40;
+  --panel: #fbf6e8;
+  --space: #fffdf7;
+  --line: #97a69c;
+  --accent: #1d6646;
+  --on-accent: #ffffff;
   background:
     repeating-linear-gradient(45deg, rgba(20, 36, 26, 0.035) 0 2px, transparent 2px 14px),
     repeating-linear-gradient(-45deg, rgba(20, 36, 26, 0.035) 0 2px, transparent 2px 14px),
