@@ -1,5 +1,6 @@
 // Stato della partita e creazione di una nuova partita.
 import type { BoardData, CardsData, DeckId } from './types';
+import { deckCards } from './cards';
 import { rngStep, type Rng } from './dice';
 import type { Message } from '../i18n';
 
@@ -24,6 +25,19 @@ export interface Player {
   bot?: BotProfile;
   // squadra (solo con la regola "squadre"): 0 o 1, i compagni vincono e perdono insieme
   team?: number;
+  // prestito attivo con la banca (solo con la regola "loans"): uno alla volta per giocatore
+  loan?: Loan | null;
+}
+
+export interface Loan {
+  // somma ricevuta in prestito (100, 200 o 300)
+  amount: number;
+  // somma totale da restituire (importo + 10% arrotondato a 10)
+  due: number;
+  // giro entro cui va restituito (takenRound + LOAN_ROUNDS)
+  dueRound: number;
+  // prestito bancario residuo da rimborsare (solo con rules.loans, assente se 0)
+  loan?: number;
 }
 
 export type BotLevel = 'facile' | 'normale' | 'difficile';
@@ -87,7 +101,38 @@ export interface GameRules {
   // edifici speciali: chi ha un quartiere completo ci costruisce un edificio con un effetto suo
   // (regola facoltativa)
   landmarks?: boolean;
+  // prestiti dalla banca: un giocatore può chiedere un prestito (100, 200 o 300) da restituire
+  // col 10% in più entro LOAN_ROUNDS giri (regola facoltativa)
+  loans?: boolean;
 }
+
+// ---------- prestiti dalla banca (regola facoltativa) ----------
+
+export const LOAN_AMOUNTS = [100, 200, 300] as const;
+export type LoanAmount = (typeof LOAN_AMOUNTS)[number];
+export const LOAN_INTEREST = 0.1;
+export const LOAN_ROUNDS = 5;
+
+// Calcola l'importo totale da restituire per un prestito: importo + 10%, arrotondato a 10.
+export function loanRepayment(amount: number): number {
+  return Math.round((amount * (1 + LOAN_INTEREST)) / 10) * 10;
+  // Imprevisti del Cantiere: portando un quartiere a 3 case totali si pesca dal terzo mazzo (regola facoltativa)
+  buildCards?: boolean;
+  // aste con rilancio minimo crescente: parte da 10 e raddoppia ogni 3 rilanci (regola facoltativa)
+  fastAuctions?: boolean;
+  // prestiti bancari: 200 o 400 fino a 600 di debito con 15% di interesse (regola facoltativa)
+  loans?: boolean;
+  // aste segrete ad offerta chiusa (regola facoltativa)
+  secretAuctions?: boolean;
+  // modalità Eroi: abilità passive uniche per ogni personaggio (regola facoltativa)
+  heroes?: boolean;
+}
+
+// ---------- prestiti bancari (regola facoltativa) ----------
+export const LOAN_AMOUNTS = [200, 400] as const;
+export const LOAN_MAX = 600;
+export const LOAN_INTEREST = 0.15;
+export const LOAN_INSTALLMENT = 100;
 
 // ---------- quote di quartiere ed edifici speciali (regole facoltative) ----------
 
@@ -198,14 +243,21 @@ export interface Auction {
   bidders: number[];
   // indice in "bidders" di chi deve rispondere ora
   turn: number;
+  // numero di rilanci effettuati finora in questa asta
+  bids?: number;
   // aste in serie dopo una bancarotta verso la banca: caselle ancora da mettere all'asta
   queue?: string[];
+  // asta segreta (regola facoltativa): offerte chiuse per id giocatore
+  secret?: boolean;
+  sealedBids?: Record<number, number>;
 }
 
-// Parte di uno scambio: soldi e caselle che un giocatore cede.
+// Parte di uno scambio: soldi, caselle, eventuali carte uscita prigione e quote di quartiere.
 export interface TradeSide {
   money: number;
   spaces: string[];
+  jailCards?: number;
+  shares?: string[];
 }
 
 // Proposta di scambio del giocatore di turno ("from") a un altro giocatore ("to").
@@ -236,8 +288,8 @@ export interface GameState {
   winReason?: string;
   // true se il giocatore ha fatto un doppio e deve rilanciare dopo aver risolto la casella
   extraRoll: boolean;
-  // mazzi: id delle carte in ordine di pesca
-  decks: Record<DeckId, string[]>;
+  // mazzi: id delle carte in ordine di pesca ("cantiere" è presente solo con rules.buildCards)
+  decks: Record<'sorte' | 'quartiere', string[]> & { cantiere?: string[] };
   // creditore del debito in corso (null = la banca), se il giocatore ha soldi negativi
   creditor: number | null;
   auction: Auction | null;
@@ -271,6 +323,8 @@ export interface GameState {
   shares?: Record<string, number[]>;
   // edifici speciali costruiti, per quartiere
   landmarks?: Record<string, Landmark>;
+  // fase di provenienza quando una carta cantiere interrompe una fase diversa da endTurn
+  returnPhase?: Phase;
 }
 
 // Numeri raccolti durante la partita per il riepilogo finale.
@@ -362,11 +416,12 @@ export function createGame(players: (string | PlayerSetup)[], gameCtx: GameConte
   if (setups.length < MIN_PLAYERS || setups.length > max) {
     throw new Error(`Servono da ${MIN_PLAYERS} a ${max} giocatori`);
   }
-  const deckIds = Object.keys(ctx.cards.decks) as DeckId[];
-  const decks = {} as Record<DeckId, string[]>;
+  const baseIds = (Object.keys(ctx.cards.decks) as DeckId[]).filter((d) => d !== 'cantiere');
+  const deckIds: DeckId[] = fullRules.buildCards ? [...baseIds, 'cantiere'] : baseIds;
+  const decks = {} as GameState['decks'];
   for (const d of deckIds) {
     decks[d] = shuffle(
-      ctx.cards.cards.filter((c) => c.deck === d).map((c) => c.id),
+      deckCards(ctx.cards, d).map((c) => c.id),
       ctx.rng,
     );
   }

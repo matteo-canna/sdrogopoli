@@ -1,7 +1,8 @@
 // L'oste: raccoglie chi entra al tavolo, avvia la partita, controlla che ogni mossa arrivi da chi
 // deve giocare e manda lo stato a tutti. Muove il computer per i posti dei computer, per chi si è
 // scollegato e per chi ha lasciato scadere il tempo della mossa.
-import { actingPlayer, applyAction, BOT_STYLES, chooseBotAction, createGame, openRound, RuleError, type Action, type Appearance, type GameContext, type GameRules, type GameState, type PlayerSetup } from '../engine';
+import { actingPlayer, applyAction, BOT_STYLES, chooseBotAction, createGame, openRound, RuleError, type Action, type Appearance, type BoardData, type GameContext, type GameRules, type GameState, type PlayerSetup } from '../engine';
+import { DEFAULT_BOARD } from '../data/boards';
 import { PROTOCOL_VERSION, REMATCH_TIMEOUT_MS, type Member, type NetMessage } from './protocol';
 import { cleanLook, cleanName, cleanRematchReply, uniqueColors } from './sanitize';
 import { SAY_GAP_MS, sayText } from './chat';
@@ -22,6 +23,8 @@ export interface HostSnapshot {
   moves: number;
   keys: [string, number][];
   limitMs: number | null;
+  hostSeat?: number;
+  boardId?: string;
 }
 
 export class HostRoom {
@@ -40,6 +43,7 @@ export class HostRoom {
   private lastMoveAt = 0;
   state: GameState | null = null;
   hostSeat = 0;
+  boardId: string;
   moves = 0;
   // proposta di rivincita in corso a fine partita (null se non c'è)
   rematch: { accepted: Set<number>; declined: Set<number>; pending: Set<number>; startedAt: number; seed: number } | null = null;
@@ -55,7 +59,9 @@ export class HostRoom {
     name: string,
     look: Appearance | null,
     private now: () => number = () => Date.now(),
+    boardId: string = DEFAULT_BOARD,
   ) {
+    this.boardId = boardId;
     this.members = [{ id: 'oste', name: cleanName(name, t('online.hostName')), look, ready: true, host: true }];
     transport.onMessage((msg, from) => this.receive(msg, from));
     transport.onPeerLeave((peer) => this.left(peer));
@@ -63,6 +69,13 @@ export class HostRoom {
 
   get started(): boolean {
     return this.state !== null;
+  }
+
+  setBoard(boardId: string, boardData: BoardData): void {
+    if (this.started) return;
+    this.boardId = boardId;
+    this.ctx.board = boardData;
+    this.publishLobby();
   }
 
   setComputers(n: number): void {
@@ -79,7 +92,7 @@ export class HostRoom {
     if (this.started) return;
     // a ciascuno il suo: così ognuno sa quale riga dell'elenco è la sua
     for (const m of this.members) {
-      if (!m.host) this.transport.send({ t: 'lobby', members: this.members, computers: this.computers, you: m.id }, m.id);
+      if (!m.host) this.transport.send({ t: 'lobby', members: this.members, computers: this.computers, you: m.id, boardId: this.boardId }, m.id);
     }
     this.onLobby?.(this.members);
   }
@@ -139,8 +152,8 @@ export class HostRoom {
         return;
       }
       const seat = this.seatFor(from);
-      this.transport.send({ t: 'welcome', seat }, from);
-      this.transport.send({ t: 'state', state: this.state!, n: this.moves, action: null }, from);
+      this.transport.send({ t: 'welcome', seat, boardId: this.boardId }, from);
+      this.transport.send({ t: 'state', state: this.state!, n: this.moves, action: null, boardId: this.boardId }, from);
       if (seat !== null) {
         this.publishPresence();
         this.onChange?.(this.state, this.state!, null);
@@ -237,8 +250,8 @@ export class HostRoom {
       if (key !== undefined) this.seatOfKey.set(key, seat);
     }
     this.lastMoveAt = this.now();
-    for (const [peer, seat] of this.seats) this.transport.send({ t: 'welcome', seat }, peer);
-    this.transport.send({ t: 'state', state, n: this.moves, action: null });
+    for (const [peer, seat] of this.seats) this.transport.send({ t: 'welcome', seat, boardId: this.boardId }, peer);
+    this.transport.send({ t: 'state', state, n: this.moves, action: null, boardId: this.boardId });
     this.publishPresence();
     this.onChange?.(null, state, null);
   }
@@ -249,12 +262,14 @@ export class HostRoom {
     this.moves = snap.moves;
     this.seatOfKey = new Map(snap.keys);
     this.limitMs = snap.limitMs;
+    this.hostSeat = typeof snap.hostSeat === 'number' && Number.isInteger(snap.hostSeat) ? snap.hostSeat : 0;
+    if (typeof snap.boardId === 'string' && snap.boardId) this.boardId = snap.boardId;
     this.startWith(snap.state, new Map());
   }
 
   snapshot(): HostSnapshot | null {
     if (!this.state) return null;
-    return { state: this.state, moves: this.moves, keys: [...this.seatOfKey], limitMs: this.limitMs };
+    return { state: this.state, moves: this.moves, keys: [...this.seatOfKey], limitMs: this.limitMs, hostSeat: this.hostSeat, boardId: this.boardId };
   }
 
   // Mossa della persona che usa lo schermo dell'oste.
@@ -281,7 +296,7 @@ export class HostRoom {
     this.moves++;
     this.lastMoveAt = this.now();
     const back = byPerson && this.away.delete(seat);
-    this.transport.send({ t: 'state', state: next, n: this.moves, action });
+    this.transport.send({ t: 'state', state: next, n: this.moves, action, boardId: this.boardId });
     if (back) this.publishPresence();
     this.onChange?.(prev, next, action);
     return null;
@@ -368,7 +383,7 @@ export class HostRoom {
     const oldHostSeat = this.hostSeat;
     const oldPeers = new Map<number, string>();
     for (const [peer, seat] of this.seats) oldPeers.set(seat, peer);
-    const setup = rematchSetup(finalState, { rules: finalState.rules }, this.ctx, () => r.seed);
+    const setup = rematchSetup(finalState, { rules: finalState.rules, boardId: this.boardId }, this.ctx, () => r.seed);
     const newSeats = new Map<string, number>();
     let nextHostSeat = 0;
     const players: PlayerSetup[] = setup.players.map((pl, newSeat) => {

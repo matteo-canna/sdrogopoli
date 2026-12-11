@@ -88,11 +88,47 @@ function chartSvg(state: GameState): string {
     </figure>`;
 }
 
+// Cronaca dei momenti salienti della partita (puro: usata anche per la copia negli appunti).
+export function extractHighlights(state: GameState, ctx: GameContext, boardName?: string): string[] {
+  const lines: string[] = [];
+  if (boardName) lines.push(t('chronicle.turns', { board: boardName, rounds: state.round }));
+  if (state.winner !== null && state.players[state.winner]) {
+    const w = state.players[state.winner];
+    lines.push(t('chronicle.winner', { name: w.name, rounds: state.round, worth: `${SYMBOL()} ${netWorth(state, ctx, w.id)}` }));
+  }
+  const topRent = state.players
+    .map((p) => ({ p, v: statsOf(state, p.id).rentReceived }))
+    .sort((a, b) => b.v - a.v)[0];
+  if (topRent && topRent.v > 0) lines.push(t('chronicle.topRent', { name: topRent.p.name, amount: `${SYMBOL()} ${topRent.v}` }));
+  const topBuilder = state.players
+    .map((p) => ({ p, v: statsOf(state, p.id).built }))
+    .sort((a, b) => b.v - a.v)[0];
+  if (topBuilder && topBuilder.v > 0) lines.push(t('chronicle.topBuilder', { name: topBuilder.p.name, n: topBuilder.v }));
+  const bankrupts = state.players
+    .filter((p) => p.bankrupt)
+    .map((p) => ({ p, round: statsOf(state, p.id).bankruptRound ?? state.round }))
+    .sort((a, b) => a.round - b.round);
+  for (const b of bankrupts) lines.push(t('chronicle.bankrupt', { name: b.p.name, round: b.round }));
+  const totalTrades = Math.floor(state.players.reduce((sum, p) => sum + statsOf(state, p.id).trades, 0) / 2);
+  if (totalTrades > 0) lines.push(t('chronicle.trades', { n: totalTrades }));
+  if (!lines.length) lines.push(t('chronicle.empty'));
+  return lines;
+}
+
+export function renderChronicle(state: GameState, ctx: GameContext, boardName?: string): string {
+  const items = extractHighlights(state, ctx, boardName);
+  return `<div class="chronicle">
+      <h4>📰 ${t('chronicle.title')}</h4>
+      <ul class="chronicle-list">${items.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
+      <button type="button" data-action="copyChronicle">${t('chronicle.copy')}</button>
+    </div>`;
+}
+
 // `extra`: il titolo scelto da chi gioca qui (per posto) e i traguardi appena raggiunti.
 export function renderSummary(
   state: GameState,
   ctx: GameContext,
-  extra?: { titles?: Record<number, string>; unlocked?: { icon: string; title: string; prize: string }[]; canReplay?: boolean; canRematch?: boolean },
+  extra?: { titles?: Record<number, string>; unlocked?: { icon: string; title: string; prize: string }[]; canReplay?: boolean; canRematch?: boolean; boardName?: string },
 ): string {
   // medaglie per i primi tre, poi la posizione (fino all'8°)
   const medals = ['🥇', '🥈', '🥉'];
@@ -115,6 +151,7 @@ export function renderSummary(
       <ol class="standings">${rows}</ol>
       ${chartSvg(state)}
       ${prizes ? `<h4>${t('summary.awards')}</h4><ul class="awards">${prizes}</ul>` : ''}
+      ${renderChronicle(state, ctx, extra?.boardName)}
       ${
         extra?.unlocked?.length
           ? `<h4>🎖️ ${t(extra.unlocked.length === 1 ? 'goals.new' : 'goals.newMany')}</h4><ul class="awards new-goals">${extra.unlocked

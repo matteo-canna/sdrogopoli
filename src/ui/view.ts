@@ -1,6 +1,6 @@
 // Funzioni di rendering: trasformano lo stato del motore in HTML.
 import { board, cards } from '../data';
-import { actingPlayer, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, BOT_STYLES, computeRent, debtOptions, landmarkPrice, liquidationValue, LANDMARK_IDS, MIN_BID, netWorth, ownsWholeGroup, sharePrice, sharesOf, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
+import { actingPlayer, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
 import { inkOn, playerColor, playerMarks } from './characters';
 import { deckName, cardOption, cardText, spaceName, t, text, tn, type MsgKey } from '../i18n';
 
@@ -278,7 +278,8 @@ export function renderSpaceDetails(state: GameState, spaceId: string): string {
   const canManage = own && own.owner === state.current && state.phase !== 'gameOver';
   if (canManage && 'mortgage' in space) {
     if (space.type === 'property' && !own.mortgaged) {
-      buttons.push(`<button data-action="build" data-space="${space.id}">${t('btn.build', { amount: money(space.housePrice) })}</button>`);
+      const buildPrice = heroBuildCost(state, state.current, space.housePrice);
+      buttons.push(`<button data-action="build" data-space="${space.id}">${t('btn.build', { amount: money(buildPrice) })}</button>`);
       if (own.houses > 0) buttons.push(`<button data-action="sell" data-space="${space.id}">${t('btn.sellHouse', { amount: money(space.housePrice / 2) })}</button>`);
     }
     if (!own.mortgaged) buttons.push(`<button data-action="mortgage" data-space="${space.id}">${t('btn.mortgage', { amount: money(space.mortgage) })}</button>`);
@@ -316,6 +317,7 @@ export function renderPlayers(state: GameState): string {
             <strong>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</strong>
             ${active ? `<span class="badge">${t('player.onTurn')}</span>` : ''}
             ${p.team !== undefined ? `<span class="badge team">${t('team.label', { n: p.team + 1 })}</span>` : ''}
+            ${(p.loan ?? 0) > 0 ? `<span class="badge loan">${t('loan.badge', { amount: money(p.loan!) })}</span>` : ''}
             <span class="money ${p.money < 0 ? 'negative' : ''}" title="${t('player.cash')}">${money(p.money)}</span>
           </div>
           <div class="player-meta">
@@ -323,6 +325,7 @@ export function renderPlayers(state: GameState): string {
             ${p.bot ? `<span class="bot-kind" title="${escapeHtml(botStyleText(p.bot.style))}">🤖 ${escapeHtml(botLabel(p.bot))}</span>` : ''}
             ${p.bankrupt ? '' : `<span title="${t('player.worthHint')}">${t('player.worth', { amount: money(netWorth(state, ctx, p.id)) })}</span>`}
           </div>
+          ${state.rules?.heroes && !p.bankrupt ? `<div class="hero-note">🦸 ${escapeHtml(t(`hero.${heroForPlayer(p).id}` as MsgKey))}</div>` : ''}
           ${p.jailCards.length ? `<div class="status">🎟️ ${tn('player.jailCards', p.jailCards.length)}</div>` : ''}
           ${owned ? `<div class="chips">${owned}</div>` : ''}
         </div>`;
@@ -330,8 +333,31 @@ export function renderPlayers(state: GameState): string {
     .join('');
 }
 
+function renderLoanControls(state: GameState, playerId: number): string {
+  if (!state.rules?.loans) return '';
+  const p = state.players[playerId];
+  const owed = p.loan ?? 0;
+  const btns: string[] = [];
+  for (const amt of LOAN_AMOUNTS) {
+    if (canTakeLoan(state, playerId, amt)) {
+      const debt = loanDebtFor(state, playerId, amt);
+      btns.push(`<button data-action="takeLoan" data-amount="${amt}">🏦 ${t('loan.borrow', { amount: money(amt), owed: money(debt) })}</button>`);
+    }
+  }
+  if (owed > 0 && p.money > 0) {
+    const part = Math.min(LOAN_INSTALLMENT, owed, p.money);
+    if (part < owed && part > 0) btns.push(`<button data-action="repayLoan" data-amount="${part}">${t('loan.repay', { amount: money(part) })}</button>`);
+    if (p.money >= owed) btns.push(`<button data-action="repayLoan" data-amount="${owed}">${t('loan.repayAll', { amount: money(owed) })}</button>`);
+  }
+  if (!btns.length && owed === 0) return '';
+  return `<div class="loan-box">
+    ${owed > 0 ? `<p class="loan-owed">🏦 ${t('loan.owed', { amount: money(owed) })}</p>` : ''}
+    ${btns.length ? `<div class="loan-actions">${btns.join('')}</div>` : ''}
+  </div>`;
+}
+
 // Pulsanti delle azioni disponibili nella fase corrente.
-export function renderTurnActions(state: GameState): string {
+export function renderTurnActions(state: GameState, opts?: { secretRevealed?: boolean; online?: boolean }): string {
   if (state.phase === 'gameOver') {
     return `<p class="winner">🏆 ${t('turn.wins', { name: escapeHtml(state.players[state.winner!].name) })}</p>
       <button data-action="newGame">${t('btn.newGame')}</button>`;
@@ -348,10 +374,33 @@ export function renderTurnActions(state: GameState): string {
   }
   if (state.phase === 'auction') {
     const a = state.auction!;
+    if (a.secret) {
+      const humans = state.players.filter((x) => !x.isBot && !x.bankrupt).length;
+      const needPrivacy = !opts?.online && humans > 1 && !opts?.secretRevealed;
+      if (needPrivacy) {
+        b.push(`<div class="offer secret-privacy">
+          <p>🔒 ${t('secretAuction.privacy', { name: escapeHtml(p.name) })}</p>
+          <button class="primary" data-action="revealSecretBid">${t('secretAuction.reveal', { name: escapeHtml(p.name) })}</button>
+        </div>`);
+      } else {
+        const defVal = Math.min(MIN_BID, Math.max(p.money, 0));
+        b.push(`<div class="offer secret-bid">
+          <p>${t('secretAuction.prompt', { name: escapeHtml(p.name) })}</p>
+          <div class="secret-bid-row">
+            <input type="number" inputmode="numeric" min="0" max="${Math.max(p.money, 0)}" step="10" value="${defVal}" data-secret-bid aria-label="${t('secretAuction.title')}">
+            <button class="primary" data-action="submitSecretBid">${t('secretAuction.submit')}</button>
+            <button data-action="secretPass">${t('secretAuction.pass')}</button>
+          </div>
+        </div>`);
+      }
+      return b.join('');
+    }
+    const step = minRaise(state);
     const base = Math.max(MIN_BID, a.highestBid);
-    for (const step of a.highestBid === 0 ? [0, 40, 90] : [10, 50, 100]) {
-      const amount = base + step;
-      b.push(`<button class="${step === (a.highestBid === 0 ? 0 : 10) ? 'primary' : ''}" data-action="bid" data-amount="${amount}" ${amount > p.money ? 'disabled' : ''}>${t('btn.bid', { amount: money(amount) })}</button>`);
+    const offsets = a.highestBid === 0 ? [0, step * 4, step * 9] : [step, step * 5, step * 10];
+    for (const delta of offsets) {
+      const amount = base + delta;
+      b.push(`<button class="${delta === offsets[0] ? 'primary' : ''}" data-action="bid" data-amount="${amount}" ${amount > p.money ? 'disabled' : ''}>${t('btn.bid', { amount: money(amount) })}</button>`);
     }
     b.push(`<button data-action="pass">${t('btn.pass')}</button>`);
     return b.join('');
@@ -366,7 +415,8 @@ export function renderTurnActions(state: GameState): string {
   }
   if (state.phase === 'roll') {
     if (p.inJail) {
-      b.push(`<button data-action="payJailFine" ${p.money < 50 ? 'disabled' : ''}>${t('btn.payFine', { amount: money(50) })}</button>`);
+      const fine = heroJailFine(state, p.id);
+      b.push(`<button data-action="payJailFine" ${p.money < fine ? 'disabled' : ''}>${t('btn.payFine', { amount: money(fine) })}</button>`);
       if (p.jailCards.length) b.push(`<button data-action="useJailCard">${t('btn.useJailCard')}</button>`);
       b.push(`<button class="primary" data-action="roll">${t('btn.tryDouble')}</button>`);
     } else {
@@ -374,7 +424,7 @@ export function renderTurnActions(state: GameState): string {
     }
   } else if (state.phase === 'buy') {
     const space = board.spaces[p.position];
-    const price = 'price' in space ? space.price : 0;
+    const price = 'price' in space ? heroBuyPrice(state, p.id, space.price) : 0;
     b.push(`<button class="primary" data-action="buy" ${p.money < price ? 'disabled' : ''}>${t('btn.buy', { space: escapeHtml(spaceName(space.id)), amount: money(price) })}</button>`);
     b.push(`<button data-action="decline">${t('btn.decline')}</button>`);
   } else if (state.phase === 'endTurn') {
@@ -386,6 +436,9 @@ export function renderTurnActions(state: GameState): string {
   }
   if ((state.phase === 'roll' || state.phase === 'endTurn') && state.players.some((o) => o.id !== p.id && !o.bankrupt)) {
     b.push(`<button data-action="openTrade">🤝 ${t('btn.openTrade')}</button>`);
+  }
+  if (state.rules?.loans && ['roll', 'buy', 'endTurn'].includes(state.phase)) {
+    b.push(renderLoanControls(state, p.id));
   }
   return b.join('');
 }
@@ -408,9 +461,14 @@ function spaceNames(ids: string[]): string {
 }
 
 function sideText(side: TradeSide): string {
-  const parts = [];
+  const parts: string[] = [];
   if (side.money) parts.push(money(side.money));
   if (side.spaces.length) parts.push(spaceNames(side.spaces));
+  if (side.jailCards) parts.push(`🎟️ ${t('trade.jailCardLabel')}${side.jailCards > 1 ? ` ×${side.jailCards}` : ''}`);
+  if (side.shares?.length) {
+    const names = side.shares.map((gid) => escapeHtml(board.groups.find((g) => g.id === gid)?.name ?? gid));
+    parts.push(`📈 ${names.join(', ')}`);
+  }
   return parts.join(' + ') || t('trade.nothing');
 }
 
@@ -465,6 +523,13 @@ function renderDebt(state: GameState, playerId: number): string {
 function renderAuction(state: GameState): string {
   const a = state.auction!;
   const space = board.spaces.find((s) => s.id === a.spaceId)!;
+  if (a.secret) {
+    const done = Object.keys(a.sealedBids ?? {}).length;
+    return `<div class="offer">
+      <h4>🔒 ${t('secretAuction.title')} · ${escapeHtml(spaceName(space.id))} ${'price' in space ? `(${t('auction.value', { amount: money(space.price) })})` : ''}</h4>
+      <p>${t('secretAuction.progress', { done, all: a.bidders.length })}</p>
+    </div>`;
+  }
   const leader = a.highestBidder === null ? t('auction.noBid') : t('auction.bidBy', { amount: money(a.highestBid), name: escapeHtml(state.players[a.highestBidder].name) });
   const turn = escapeHtml(state.players[a.bidders[a.turn]].name);
   return `<div class="offer">
@@ -522,6 +587,35 @@ export function renderTradeEditor(state: GameState, d: TradeDraft): string {
       })
       .join('');
   };
+  const extras = (owner: number, side: 'give' | 'get') => {
+    const p = state.players[owner];
+    const draftSide = side === 'give' ? d.give : d.get;
+    const out: string[] = [];
+    if (p.jailCards.length > 0) {
+      out.push(`<label class="row">🎟️ ${t('trade.jailCards', { n: p.jailCards.length })} <input type="number" inputmode="numeric" min="0" max="${p.jailCards.length}" step="1" value="${draftSide.jailCards ?? 0}" data-trade="${side}-jail"></label>`);
+    }
+    if (state.rules?.shares) {
+      const ownedShares: string[] = [];
+      for (const g of board.groups) {
+        const count = sharesOf(state, g.id).filter((h) => h === owner).length;
+        for (let k = 0; k < count; k++) ownedShares.push(g.id);
+      }
+      if (ownedShares.length) {
+        const remaining = [...(draftSide.shares ?? [])];
+        const boxes = ownedShares
+          .map((gid) => {
+            const idx = remaining.indexOf(gid);
+            const checked = idx >= 0;
+            if (checked) remaining.splice(idx, 1);
+            const g = board.groups.find((x) => x.id === gid);
+            return `<label class="pick"><input type="checkbox" data-trade="${side}-share" value="${gid}" ${checked ? 'checked' : ''}><span class="dot" style="background:${g?.color ?? '#999'}"></span>📈 ${escapeHtml(g?.name ?? gid)}</label>`;
+          })
+          .join('');
+        out.push(`<div class="trade-shares"><small>${t('trade.shares')}</small>${boxes}</div>`);
+      }
+    }
+    return out.join('');
+  };
   const other = state.players[d.to];
   return `<form class="trade-editor" id="trade-form">
     <h4>${d.counter ? `↩️ ${t('trade.counterTo', { name: escapeHtml(other.name) })}` : `🤝 ${t('trade.proposeTitle')}`}</h4>
@@ -532,10 +626,12 @@ export function renderTradeEditor(state: GameState, d: TradeDraft): string {
       <fieldset><legend>${t('trade.youGive')}</legend>
         ${list(me.id, 'give')}
         <label class="row">${t('trade.money')} <input type="number" inputmode="numeric" min="0" max="${Math.max(me.money, 0)}" step="10" value="${d.give.money}" data-trade="give-money"></label>
+        ${extras(me.id, 'give')}
       </fieldset>
       <fieldset><legend>${t('trade.youAsk', { name: escapeHtml(other.name) })}</legend>
         ${list(other.id, 'get')}
         <label class="row">${t('trade.money')} <input type="number" inputmode="numeric" min="0" max="${Math.max(other.money, 0)}" step="10" value="${d.get.money}" data-trade="get-money"></label>
+        ${extras(other.id, 'get')}
       </fieldset>
     </div>
     <div data-trade-summary aria-live="polite">${tradeSummaryHtml(state, { from: me.id, to: d.to, give: d.give, get: d.get })}</div>
@@ -544,6 +640,75 @@ export function renderTradeEditor(state: GameState, d: TradeDraft): string {
       <button type="button" data-action="closeTrade">${t('btn.cancel')}</button>
     </div>
   </form>`;
+}
+
+// Panoramica live della partita: tabella comparativa di patrimoni, liquidità, prestiti, quartieri e stato.
+export function renderOverviewModal(state: GameState): string {
+  const ctx = { board, cards };
+  const rows = state.players
+    .map((p) => {
+      const props = Object.values(state.ownership).filter((o) => o.owner === p.id).length;
+      const groups = completeGroups(state, ctx, p.id);
+      const worth = p.bankrupt ? 0 : netWorth(state, ctx, p.id);
+      const status = p.bankrupt ? t('overview.bankrupt') : p.inJail ? `🚓 ${t('overview.inJail')}` : t('overview.active');
+      return `<tr class="${p.bankrupt ? 'out' : ''}">
+        <td>${playerBadge(state, p.id, 'token')} <strong>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</strong></td>
+        <td>${money(p.money)}</td>
+        ${state.rules?.loans ? `<td>${money(p.loan ?? 0)}</td>` : ''}
+        <td><strong>${money(worth)}</strong></td>
+        <td>${groups}</td>
+        <td>${props}</td>
+        <td>${status}</td>
+      </tr>`;
+    })
+    .join('');
+  return `<div class="modal-backdrop" data-action="closeModal">
+    <div class="info-modal" role="dialog" aria-modal="true" aria-label="${t('overview.title')}" data-modal-box>
+      <div class="info-modal-head">
+        <h3>📊 ${t('overview.title')}</h3>
+        <button type="button" class="card-close" data-action="closeModal" aria-label="${t('btn.close')}">✕</button>
+      </div>
+      <div class="overview-wrap">
+        <table class="overview-table">
+          <thead><tr>
+            <th>${t('overview.player')}</th>
+            <th>${t('overview.cash')}</th>
+            ${state.rules?.loans ? `<th>${t('overview.loan')}</th>` : ''}
+            <th>${t('overview.worth')}</th>
+            <th>${t('overview.groups')}</th>
+            <th>${t('overview.props')}</th>
+            <th>${t('overview.status')}</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+// Legenda delle scorciatoie da tastiera disponibili durante la partita.
+export function renderShortcutsModal(): string {
+  const rows: [string, MsgKey][] = [
+    ['R / Space', 'shortcuts.roll'],
+    ['B', 'shortcuts.buy'],
+    ['A', 'shortcuts.decline'],
+    ['E', 'shortcuts.endTurn'],
+    ['T', 'shortcuts.trade'],
+    ['O', 'shortcuts.overview'],
+    ['?', 'shortcuts.help'],
+    ['Esc', 'shortcuts.close'],
+  ];
+  return `<div class="modal-backdrop" data-action="closeModal">
+    <div class="info-modal shortcuts-modal" role="dialog" aria-modal="true" aria-label="${t('shortcuts.title')}" data-modal-box>
+      <div class="info-modal-head">
+        <h3>⌨️ ${t('shortcuts.title')}</h3>
+        <button type="button" class="card-close" data-action="closeModal" aria-label="${t('btn.close')}">✕</button>
+      </div>
+      <ul class="shortcuts-list">
+        ${rows.map(([key, msg]) => `<li><kbd>${key}</kbd><span>${t(msg)}</span></li>`).join('')}
+      </ul>
+    </div>
+  </div>`;
 }
 
 // "Difficile · Collezionista": livello e carattere di un computer.

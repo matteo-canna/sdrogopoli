@@ -17,7 +17,12 @@ type Sfx =
   | 'wheel'
   | 'share'
   | 'landmark'
-  | 'goal';
+  | 'goal'
+  | 'bigRent'
+  | 'groupComplete'
+  | 'loan'
+  | 'secretBid'
+  | 'lastRound';
 
 const PREF_SFX = 'sdrogopoli-effetti';
 const PREF_MUSIC = 'sdrogopoli-musica';
@@ -219,6 +224,33 @@ class AudioEngine {
       case 'goal':
         // traguardo sbloccato: fanfara corta (< 1 s)
         [587, 740, 880, 1175].forEach((f, i) => this.tone(f, t + i * 0.09, i === 3 ? 0.45 : 0.12, 'triangle', 0.2));
+        break;
+      case 'bigRent':
+        // affitto elevato: colpo grave + discesa drammatica
+        this.burst(t, 0.06, 700, 0.3);
+        [392, 330, 262, 196].forEach((f, i) => this.tone(f, t + i * 0.07, 0.22, 'sawtooth', 0.13));
+        break;
+      case 'groupComplete':
+        // quartiere completato: arpeggio brillante in maggiore
+        [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, t + i * 0.065, i === 4 ? 0.45 : 0.14, 'triangle', 0.18));
+        break;
+      case 'loan':
+        // prestito bancario: doppio rintocco metallico da cassaforte
+        this.tone(740, t, 0.12, 'triangle', 0.16);
+        this.tone(1109, t + 0.08, 0.22, 'sine', 0.16);
+        this.tone(1480, t + 0.15, 0.28, 'sine', 0.12);
+        break;
+      case 'secretBid':
+        // offerta in asta segreta: sigillo ovattato e discreto
+        this.tone(330, t, 0.11, 'sine', 0.16, 440);
+        this.tone(494, t + 0.09, 0.18, 'triangle', 0.12);
+        break;
+      case 'lastRound':
+        // ultimo giro: doppio rintocco di campana solenne
+        this.tone(880, t, 0.35, 'sine', 0.2);
+        this.tone(1320, t, 0.25, 'sine', 0.08);
+        this.tone(880, t + 0.26, 0.45, 'sine', 0.22);
+        this.tone(1320, t + 0.26, 0.3, 'sine', 0.1);
         break;
     }
   }

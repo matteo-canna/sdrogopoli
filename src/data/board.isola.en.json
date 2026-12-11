@@ -13,4 +13,15 @@
   "i-dissalatore": "Island Desalinator",
   "i-piazzetta": "Olive Tree Square",
   "i-vai-in-torretta": "Stopped by the Coastguard"
+  "i-tassa-1": "Harbor Duty",
+  "i-tassa-2": "Storm Surge Toll",
+  "i-traghetto-nord": "North Ferry",
+  "i-traghetto-est": "East Ferry",
+  "i-traghetto-sud": "South Ferry",
+  "i-traghetto-ovest": "West Ferry",
+  "i-capitaneria": "Harbor Office (visiting)",
+  "i-eolico": "Wind Farm",
+  "i-baia": "Calm Bay",
+  "i-dissalatore": "Desalination Plant",
+  "i-vai-capitaneria": "Detained at Harbor"
 }

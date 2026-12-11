@@ -30,6 +30,28 @@
       "id": "vigneti",
       "name": "Vigneti",
       "color": "#7b4b94"
+    "studio": "i-corallo-3"
+  },
+  "groups": [
+    {
+      "id": "dune",
+      "name": "Dune",
+      "color": "#d4b46a"
+    },
+    {
+      "id": "caletta",
+      "name": "Caletta",
+      "color": "#1f7a8c"
+    },
+    {
+      "id": "uliveto",
+      "name": "Uliveto",
+      "color": "#5b8c3e"
+    },
+    {
+      "id": "corallo",
+      "name": "Corallo",
+      "color": "#c84b59"
     },
     {
       "id": "scogliera",
@@ -45,6 +67,12 @@
       "id": "faro",
       "name": "Capo del Faro",
       "color": "#d4a843"
+      "color": "#2c3e6b"
+    },
+    {
+      "id": "faro",
+      "name": "Faro",
+      "color": "#7b3f8c"
     }
   ],
   "spaces": [
@@ -69,6 +97,12 @@
         145,
         180
       ],
+      "id": "i-dune-1",
+      "name": "Spiaggia delle Dune",
+      "group": "dune",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [3, 15, 45, 115, 165, 220],
       "mortgage": 30
     },
     {
@@ -98,6 +132,9 @@
       "type": "tax",
       "id": "i-tassa-1",
       "name": "Tassa di Sbarco",
+      "type": "tax",
+      "id": "i-tassa-1",
+      "name": "Dazio del Porto",
       "amount": 150
     },
     {
@@ -128,6 +165,30 @@
         430,
         545
       ],
+      "id": "i-traghetto-nord",
+      "name": "Traghetto del Nord",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [35, 80, 160, 320]
+    },
+    {
+      "type": "property",
+      "id": "i-dune-2",
+      "name": "Sentiero della Sabbia",
+      "group": "dune",
+      "price": 80,
+      "housePrice": 50,
+      "rent": [4, 20, 60, 150, 210, 290],
+      "mortgage": 40
+    },
+    {
+      "type": "property",
+      "id": "i-caletta-1",
+      "name": "Caletta delle Conchiglie",
+      "group": "caletta",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [6, 30, 90, 240, 340, 460],
       "mortgage": 50
     },
     {
@@ -212,6 +273,63 @@
         860,
         1090
       ],
+      "id": "i-caletta-2",
+      "name": "Molo dei Pescatori",
+      "group": "caletta",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [6, 30, 90, 240, 340, 460],
+      "mortgage": 50
+    },
+    {
+      "type": "jail",
+      "id": "i-capitaneria",
+      "name": "Capitaneria di Porto"
+    },
+    {
+      "type": "property",
+      "id": "i-caletta-3",
+      "name": "Lungomare dello Scirocco",
+      "group": "caletta",
+      "price": 120,
+      "housePrice": 50,
+      "rent": [8, 40, 110, 290, 410, 540],
+      "mortgage": 60
+    },
+    {
+      "type": "utility",
+      "id": "i-eolico",
+      "name": "Parco Eolico",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [5, 12]
+    },
+    {
+      "type": "property",
+      "id": "i-uliveto-1",
+      "name": "Strada degli Ulivi",
+      "group": "uliveto",
+      "price": 150,
+      "housePrice": 100,
+      "rent": [12, 60, 180, 460, 640, 820],
+      "mortgage": 75
+    },
+    {
+      "type": "station",
+      "id": "i-traghetto-est",
+      "name": "Traghetto di Levante",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [35, 80, 160, 320]
+    },
+    {
+      "type": "property",
+      "id": "i-uliveto-2",
+      "name": "Piazzetta dei Limoni",
+      "group": "uliveto",
+      "price": 160,
+      "housePrice": 100,
+      "rent": [14, 70, 200, 500, 690, 880],
       "mortgage": 80
     },
     {
@@ -252,6 +370,12 @@
         1000,
         1275
       ],
+      "id": "i-uliveto-3",
+      "name": "Collina del Maestrale",
+      "group": "uliveto",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [16, 80, 225, 560, 760, 960],
       "mortgage": 90
     },
     {
@@ -304,6 +428,17 @@
         1285,
         1640
       ],
+      "id": "i-baia",
+      "name": "Baia della Calma"
+    },
+    {
+      "type": "property",
+      "id": "i-corallo-1",
+      "name": "Via del Corallo",
+      "group": "corallo",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [18, 95, 270, 690, 920, 1140],
       "mortgage": 110
     },
     {
@@ -413,6 +548,63 @@
         2060,
         2620
       ],
+      "id": "i-corallo-2",
+      "name": "Terrazza delle Vele",
+      "group": "corallo",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [18, 95, 270, 690, 920, 1140],
+      "mortgage": 110
+    },
+    {
+      "type": "station",
+      "id": "i-traghetto-sud",
+      "name": "Traghetto del Sud",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [35, 80, 160, 320]
+    },
+    {
+      "type": "property",
+      "id": "i-corallo-3",
+      "name": "Corso dei Marinai",
+      "group": "corallo",
+      "price": 240,
+      "housePrice": 150,
+      "rent": [22, 110, 310, 760, 1000, 1240],
+      "mortgage": 120
+    },
+    {
+      "type": "utility",
+      "id": "i-dissalatore",
+      "name": "Impianto Dissalatore",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [5, 12]
+    },
+    {
+      "type": "property",
+      "id": "i-scogliera-1",
+      "name": "Balcone sulla Scogliera",
+      "group": "scogliera",
+      "price": 260,
+      "housePrice": 150,
+      "rent": [24, 120, 340, 820, 1080, 1340],
+      "mortgage": 130
+    },
+    {
+      "type": "goToJail",
+      "id": "i-vai-capitaneria",
+      "name": "Fermo in Capitaneria"
+    },
+    {
+      "type": "property",
+      "id": "i-scogliera-2",
+      "name": "Punta dei Gabbiani",
+      "group": "scogliera",
+      "price": 280,
+      "housePrice": 150,
+      "rent": [26, 130, 360, 860, 1140, 1400],
       "mortgage": 140
     },
     {
@@ -437,11 +629,37 @@
         2475
       ],
       "mortgage": 160
+      "id": "i-scogliera-3",
+      "name": "Bastione del Vento",
+      "group": "scogliera",
+      "price": 300,
+      "housePrice": 150,
+      "rent": [28, 145, 400, 940, 1220, 1500],
+      "mortgage": 150
+    },
+    {
+      "type": "station",
+      "id": "i-traghetto-ovest",
+      "name": "Traghetto di Ponente",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [35, 80, 160, 320]
+    },
+    {
+      "type": "property",
+      "id": "i-faro-1",
+      "name": "Promontorio del Faro",
+      "group": "faro",
+      "price": 350,
+      "housePrice": 200,
+      "rent": [35, 175, 490, 1120, 1420, 1750],
+      "mortgage": 175
     },
     {
       "type": "tax",
       "id": "i-tassa-2",
       "name": "Multa per Ancora Vietata",
+      "name": "Pedaggio della Mareggiata",
       "amount": 100
     },
     {
@@ -460,6 +678,12 @@
         3250
       ],
       "mortgage": 190
+      "name": "Lanterna dell'Isola",
+      "group": "faro",
+      "price": 400,
+      "housePrice": 200,
+      "rent": [48, 220, 610, 1380, 1740, 2100],
+      "mortgage": 200
     }
   ]
 }

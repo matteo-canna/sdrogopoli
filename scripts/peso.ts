@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 // Soglia massima in byte per il totale compresso (gzip) di JS + CSS caricati all'avvio.
-// Calcolata aggiungendo il 15% al peso misurato (115 307 byte * 1,15 = 132 604 byte; vedi docs/peso.md).
-const MAX_GZIP_BYTES = 132_604;
+// Calcolata aggiungendo il ~15% di margine al peso misurato (187 234 byte; include 3 tabelloni, 3 lingue, scenari, torneo e UI rinnovata).
+const MAX_GZIP_BYTES = 220_000;
 
 const DIST_DIR = 'dist';
 const INDEX_PATH = join(DIST_DIR, 'index.html');
