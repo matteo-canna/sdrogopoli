@@ -1,67 +1,48 @@
-# I personaggi-pedina
+# Le pedine
 
-Nell'editor dell'aspetto (il pulsante colorato di ogni posto nella schermata iniziale) si sceglie
-il personaggio. Ce ne sono di due tipi.
+Le pedine del gioco sono 20 personaggi illustrati, originali di Gioco Folle!: banchiere, poliziotto,
+ladro, muratore, signora con l'ombrellino, detective, sindaco, pilota, chef, dottoressa, uomo d'affari,
+postino, giornalista, aviatore, pompiere, atleta, capitano di nave, mago, pasticcera e giardiniere.
+Dal 11 dicembre 2026 sostituiscono tutte le pedine precedenti (avventurieri KayKit, robottino, gatto,
+astronauta e le 30 pedine da collezione), per scelta di Matteo.
 
-## Scaricati
+## I file
 
-Gli avventurieri di KayKit (licenza CC0) in `public/characters/`, circa 430 KB l'uno. Hanno le
-animazioni registrate nel file, il cappello e il mantello che si possono spegnere e un oggetto da
-tenere in mano. Il file arriva al browser la prima volta che quel personaggio compare.
+Ogni pedina è un'immagine WebP con lo sfondo trasparente in `public/pedine/<id>.webp` (circa
+240×330 pixel, 15-20 KB). Sono ritagliate dal foglio originale con 20 figure in griglia 5×4: lo sfondo
+si toglie con `rembg` (modello `isnet-general-use`) e l'immagine si stringe attorno alla figura.
+Il banchiere è stato ritoccato a mano per distinguerlo da mascotte famose: giacca verde, nastro del
+cilindro dorato, fascia blu con bordi d'oro, occhiali tondi al posto del monocolo, baffi castani e la
+Ƒ dei foulbucks sul sacco.
 
-## Fatti nel codice
+## Dove si vedono
 
-Robottino 🤖, Gatto 🐈 e Astronauta 🧑‍🚀 non sono file da scaricare: sono forme semplici (cubi,
-sfere, cilindri) montate da `src/ui/three/figures.ts`. Pesano zero byte di modelli e il codice che
-li costruisce sta in un pezzo a parte (`dist/assets/figures-*.js`, circa 5 kB, 2 kB compressi),
-caricato con un `import()` solo quando qualcuno ne sceglie uno: chi gioca con gli avventurieri non
-lo scarica mai.
+- Scelta della pedina (`src/ui/lookPicker.ts`): tessere con la figurina e anteprima grande su un
+  piedistallo del colore del giocatore.
+- Tabellone 2D (`renderBoard` in `src/ui/view.ts`): la figurina sopra un dischetto del colore del
+  giocatore, con la sigla in un angolo per chi non distingue i colori.
+- Vista 3D (`src/ui/three/characters3d.ts`, `IllustratedPiece`): la figurina è uno sprite sempre
+  rivolto verso la telecamera, appoggiato su un anello del colore del giocatore. Le pose (`idle`,
+  `walk`, `jump`, `cheer`, `hit`, `collect`, `build`, `sit`, `defeat`) sono piccoli movimenti
+  dello sprite: saltelli, oscillazioni, schiacciamento, inclinazione.
 
-Non hanno cappello, mantello né oggetti in mano, quindi l'editor nasconde quei comandi. Hanno la
-stessa base colorata degli altri, così si riconosce il giocatore da lontano, e vengono alti come
-loro: la figura si misura con un `Box3` e si scala al 94% dell'altezza richiesta, appoggiata a terra.
+## Partite e profili vecchi
 
-## Le pose
+Un aspetto con una pedina che non esiste più (per esempio `knight` o `char_samurai`) riceve la pedina
+illustrata del suo posto e tiene il colore (`appearanceOf` in `src/ui/characters.ts`, `loadLooks` in
+`lookPicker.ts`, `cleanLook` per il gioco online). I campi `hat`, `cape`, `item`, `finish`,
+`accentColor` e `baseStyle` di `Appearance` restano nel tipo solo per leggere i salvataggi vecchi.
 
-Gli avventurieri usano le animazioni del file; le figure del codice no, quindi `applyPose` muove le
-parti (testa, braccia, gambe, tutto il corpo) in base al tempo: `idle` respira, `walk` dondola le
-braccia in opposizione e alza le gambe, `jump` stacca da terra, `cheer` alza le braccia, `hit` si
-piega indietro, `collect` si abbassa a raccogliere, `build` martella, `defeat` si accascia e `sit`
-si siede. Le due famiglie espongono la stessa interfaccia `Piece` (`setBase`, `react`, `update`),
-quindi il resto del 3D non sa con quale dei due sta lavorando. Una reazione dura 1,2 secondi e poi
-torna la posa di base, e camminare la interrompe subito.
+## Modalità Eroi
 
-## Aggiungerne uno
+Ogni pedina ha l'abilità più affine al suo mestiere (`CHARACTER_TO_HERO` in `src/engine/heroes.ts`):
+per esempio il banchiere ha "Contabile", il muratore "Mastro muratore", il ladro "Fiuto d'affari".
 
-1. Scrivere una funzione `build…(color)` in `src/ui/three/figures.ts` che restituisca un
-   `FigureParts` (gruppo, testa, corpo, due braccia, due gambe, le parti che dondolano), coi piedi
-   sull'origine e l'altezza intorno a 1.
-2. Aggiungerla a `FIGURES` con il suo id.
-3. Aggiungere la voce in `CHARACTERS` (`src/ui/characters.ts`) con `figure: true`, `file: ''`,
-   `hat: null`, `cape: null`, `items: {}` e un'emoji.
-4. Aggiungere il nome in `src/i18n/it.ts` e `src/i18n/en.ts` (chiave `char.<id>`).
+## Aggiungerne una
 
-`tests/figure.test.ts` controlla da sé che catalogo, nomi, altezza, colore della base e pose
-restino a posto.
+1. Mettere l'immagine trasparente in `public/pedine/<id>.webp`.
+2. Aggiungere `[id, emoji]` a `PIECES` in `src/ui/characters.ts`.
+3. Aggiungere il nome `char.<id>` in `src/i18n/it.ts`, `en.ts` ed `es.ts`.
+4. Scegliere l'abilità in `CHARACTER_TO_HERO`.
 
-## Pedine da collezione
-
-Trenta pedine in più, disegnate da Matteo: 10 statuette articolate (pilota, paladino, samurai,
-palombaro, astronauta, aviatore steampunk, magnate, nobile veneziano, androide, arcimago) e 20 oggetti
-divisi in veicoli, oggetti, lusso e musica e svago. Sono costruite nel codice: le statuette in
-`src/ui/three/figurines.ts`, gli oggetti e le basette in `src/ui/three/models.ts`, i materiali
-(oro, peltro, bronzo, cromo, porcellana o materiali veri) in `src/ui/three/materials.ts`.
-
-`src/ui/three/collection.ts` (`CollectionModel`) le mette su una basetta e le anima muovendo le parti;
-espone la stessa interfaccia `Piece` degli altri personaggi. Tutto questo è un pezzo di codice a parte
-(`dist/assets/collection-*.js`, circa 29 kB compressi) che arriva solo a chi ne sceglie una.
-
-Nell'editor dell'aspetto i personaggi sono divisi in reparti (Personaggi, Statuette, Veicoli, Oggetti,
-Lusso, Musica e svago). Per le pedine da collezione si scelgono anche finitura, basetta e colore dei
-dettagli (`finish`, `baseStyle`, `accentColor` in `Appearance`); valori sconosciuti, anche se arrivano
-da un altro dispositivo online, tornano a quelli proposti (`collectionLook`).
-
-Per aggiungerne una: scrivere il costruttore in `models.ts` (o `figurines.ts` per una statuetta),
-aggiungerlo a `BUILDERS`, mettere la voce in `COLLECTION` (`src/ui/characters.ts`) con emoji, reparto e
-colore dei dettagli, e il nome in `it.ts` ed `en.ts`. `tests/collezione.test.ts` controlla che ogni
-voce del catalogo si sappia costruire e abbia un nome nelle due lingue.
+`tests/pedine.test.ts` controlla che ogni pedina abbia immagine, nome e abilità.

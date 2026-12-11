@@ -28,10 +28,9 @@ test('la scelta della pedina si apre sopra la pagina ed è comoda da toccare', a
   const finestra = page.locator('.look-dialog');
   await expect(finestra).toBeVisible();
   await expect(finestra.locator('[data-look-done]')).toBeInViewport({ ratio: 1 });
-  // una pedina di un altro reparto, scelta toccando la tessera
-  await finestra.locator('[data-look-family=veicoli]').click();
-  await finestra.locator('[data-character=vespa]').click();
-  await expect(finestra.locator('[data-character=vespa]')).toHaveAttribute('aria-checked', 'true');
+  // una pedina in fondo all'elenco, scelta toccando la tessera
+  await finestra.locator('[data-character=giardiniere]').click();
+  await expect(finestra.locator('[data-character=giardiniere]')).toHaveAttribute('aria-checked', 'true');
   const piccoli = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.look-dialog button')]
       .filter((el) => el.offsetParent !== null)
@@ -43,6 +42,6 @@ test('la scelta della pedina si apre sopra la pagina ed è comoda da toccare', a
   await finestra.locator('[data-look-done]').click();
   await expect(finestra).toBeHidden();
   // il posto mostra la pedina nuova e il focus torna lì
-  await expect(page.locator('[data-look="0"]')).toContainText('🛵');
+  await expect(page.locator('[data-look="0"] img')).toHaveAttribute('src', /pedine\/giardiniere\.webp$/);
   await expect(page.locator('[data-look="0"]')).toBeFocused();
 });
