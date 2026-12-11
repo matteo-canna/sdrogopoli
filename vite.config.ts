@@ -91,5 +91,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    // i test del motore usano come banco di prova il tabellone classico (Città sul Lago): vedi tests/setup.ts
+    setupFiles: ['tests/setup.ts'],
   },
 });

@@ -106,7 +106,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'tavolo-pieno', icon: '👥', unlock: { kind: 'title', id: 'tavolo-pieno' }, done: (a) => won(a) && a.state.players.length >= 6 },
   { id: 'tre-tipi', icon: '🎁', unlock: { kind: 'title', id: 'tre-tipi' }, done: (a) => Object.values(a.profile.winsByPreset).filter((n) => n > 0).length >= 3 },
   { id: 'vittoria-squadra', icon: '🤜', unlock: { kind: 'title', id: 'vittoria-squadra' }, done: teamWon },
-  { id: 'vittoria-valle', icon: '🏔️', unlock: { kind: 'title', id: 'vittoria-valle' }, done: (a) => won(a) && (a.ctx.board.spaces[0]?.id === 'v-partenza' || a.ctx.board.spaces.length === 28) },
+  { id: 'vittoria-valle', icon: '🏔️', unlock: { kind: 'title', id: 'vittoria-valle' }, done: (a) => won(a) && ['al-partenza', 'v-partenza'].includes(a.ctx.board.spaces[0]?.id ?? '') },
   { id: 'tre-quote', icon: '📈', unlock: { kind: 'title', id: 'tre-quote' }, done: (a) => Object.values(a.state.shares ?? {}).some((holders) => holders.filter((h) => h === a.seat).length >= SHARES_PER_GROUP) },
   { id: 'dividendi-500', icon: '💹', unlock: { kind: 'title', id: 'dividendi-500' }, done: (a) => (a.stats.dividends ?? 0) >= 500 },
   { id: 'tre-edifici', icon: '🏛️', unlock: { kind: 'color', id: 'zaffiro' }, done: (a) => LANDMARK_IDS.every((id) => Object.values(a.state.landmarks ?? {}).some((l) => l.owner === a.seat && l.id === id)) },

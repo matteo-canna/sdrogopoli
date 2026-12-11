@@ -1,5 +1,6 @@
 // Funzioni di rendering: trasformano lo stato del motore in HTML.
-import { board, cards } from '../data';
+import { board, cards, currentBoard } from '../data';
+import { boardArt } from './boardArt';
 import { actingPlayer, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, transferInterest, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
 import { appearanceOf, characterImg, inkOn, playerColor, playerMarks } from './characters';
 import { deckName, cardOption, cardText, spaceName, t, text, tn, type MsgKey } from '../i18n';
@@ -108,8 +109,11 @@ export function housesText(houses: number): string {
 }
 
 // Tabellone e centro insieme, con le misure della griglia giuste per la sua lunghezza.
+// Sui tabelloni illustrati il centro è il disegno del tabellone (lago, valle alpina, isola).
 export function renderBoardBox(state: GameState, selected: string | null): string {
-  return `<div class="board" style="${boardStyle()}">${renderBoard(state, selected)}<div class="center" style="${centerStyle()}">${renderTable(state)}</div></div>`;
+  const art = boardArt(currentBoard());
+  const artStyle = art ? `;--board-art:url('${art}')` : '';
+  return `<div class="board board-${currentBoard()}" style="${boardStyle()}">${renderBoard(state, selected)}<div class="center ${art ? 'has-art' : ''}" style="${centerStyle()}${artStyle}">${renderTable(state)}</div></div>`;
 }
 
 // Il tabellone è un solo punto di sosta per il tasto Tab: le frecce scorrono le caselle

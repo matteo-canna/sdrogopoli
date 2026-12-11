@@ -14,22 +14,22 @@ export interface ScenarioDef {
 export const SCENARIOS: ScenarioDef[] = [
   {
     id: 'rimonta',
-    boardId: 'citta',
+    boardId: 'lago',
     rules: { maxRounds: 20, loans: true, heroes: true, seatBonus: 0 },
   },
   {
     id: 'guerra-aste',
-    boardId: 'isola',
+    boardId: 'venti',
     rules: { startingMoney: 2200, secretAuctions: true, parkPot: true, maxRounds: 15, seatBonus: 0 },
   },
   {
     id: 're-costruttori',
-    boardId: 'citta',
+    boardId: 'lago',
     rules: { startingMoney: 1600, buildCards: true, landmarks: true, goalGroups: 2, seatBonus: 0 },
   },
   {
     id: 'ultimo-respiro',
-    boardId: 'valle',
+    boardId: 'alpi',
     rules: { startingMoney: 350, loans: true, events: true, maxRounds: 12, seatBonus: 0 },
   },
 ];

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { board } from '../../data';
 import type { Space } from '../../engine';
 import { spaceName } from '../../i18n';
+import { boardArt } from '../boardArt';
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(' ');
@@ -248,7 +249,17 @@ export function spaceTexture(space: Space, renderer: THREE.WebGLRenderer): THREE
 
 const boardCanvasCache = new Map<string, HTMLCanvasElement>();
 
-export function centerTexture(renderer?: THREE.WebGLRenderer, boardId = 'citta'): THREE.CanvasTexture {
+// Suolo dei tabelloni illustrati: il disegno del centro (si carica in un attimo, poi la texture si aggiorna da sola).
+function artTexture(url: string, renderer?: THREE.WebGLRenderer): THREE.Texture {
+  const tex = new THREE.TextureLoader().load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (renderer) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+
+export function centerTexture(renderer?: THREE.WebGLRenderer, boardId = 'citta'): THREE.Texture {
+  const art = boardArt(boardId);
+  if (art) return artTexture(art, renderer);
   const key = `center:${boardId}`;
   let c = boardCanvasCache.get(key);
   if (!c) {

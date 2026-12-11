@@ -2,7 +2,7 @@
 // Le parti più grandi stanno in moduli separati: schermata iniziale (setup.ts), partita salvata
 // e "Annulla" (session.ts), turni del computer (bots.ts), suoni (sounds.ts), preferenze (prefs.ts).
 import './style.css';
-import { board, cards, currentBoard, setBoard } from '../data';
+import { board, cards, currentBoard, DEFAULT_BOARD, isLegacyBoard, setBoard } from '../data';
 import { actingPlayer, applyAction, chooseBotAction, createGame, createScenarioGame, emptyStats, findScenario, openRound, raiseMoney, RuleError, SEAT_BONUS, type SprintFace, type Action, type LandmarkId, type Appearance, type GameContext, type GameRules, type GameState, type PlayerSetup, type SaveFile } from '../engine';
 import { escapeHtml, money, playerBadge, renderBoardBox, renderEvents, spaceLabel, renderDice, renderOverviewModal, renderPlayers, renderShortcutsModal, renderSpaceCard, renderTradeEditor, renderTurnActions, tradeSummaryHtml, type TradeDraft } from './view';
 import type { Board3D } from './three/board3d';
@@ -62,7 +62,9 @@ translateSplash();
 // i tabelloni fatti con l'editor, poi l'ultimo tabellone usato; una partita salvata ha il suo,
 // e session.load() lo sceglie
 loadCustomBoards();
-useBoard(readPref(KEYS.board));
+// chi aveva giocato su un tabellone di prima riparte dal tabellone predefinito (quelli vecchi non si scelgono più)
+const lastBoard = readPref(KEYS.board);
+useBoard(isLegacyBoard(lastBoard) ? DEFAULT_BOARD : lastBoard);
 session.load();
 let selected: string | null = null;
 let error = '';

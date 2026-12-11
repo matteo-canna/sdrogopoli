@@ -2,7 +2,7 @@
 // la lingua e si compongono le frasi con i loro valori ({name}, {amount}, ...).
 // I nomi delle vie e dei quartieri sono nomi propri della città e restano in italiano; le altre
 // caselle (Partenza, Caserma, fermate...) e le carte hanno la traduzione in src/data/*.en.json e *.es.json.
-import { BOARDS, board, cantiereCards, cantiereCardsEn, cantiereCardsEs, cards, currentChoice } from '../data';
+import { ALL_BUILTIN_BOARDS, board, cantiereCards, cantiereCardsEn, cantiereCardsEs, cards, currentChoice } from '../data';
 import cardsEn from '../data/cards.en.json';
 import cardsEs from '../data/cards.es.json';
 import { it, type MsgKey } from './it';
@@ -55,13 +55,13 @@ export function detectLang(languages: readonly string[]): Lang {
 // I nomi delle caselle di tutti i tabelloni insieme: gli id sono diversi da un tabellone all'altro,
 // così una riga del registro si legge anche se riguarda una partita su un altro tabellone.
 const SPACE_NAMES: Record<Lang, Record<string, string>> = {
-  it: Object.fromEntries(BOARDS.flatMap((b) => b.data.spaces.map((sp) => [sp.id, sp.name]))),
-  en: Object.assign({}, ...BOARDS.map((b) => b.names)) as Record<string, string>,
-  es: Object.assign({}, ...BOARDS.map((b) => b.namesEs ?? {})) as Record<string, string>,
+  it: Object.fromEntries(ALL_BUILTIN_BOARDS.flatMap((b) => b.data.spaces.map((sp) => [sp.id, sp.name]))),
+  en: Object.assign({}, ...ALL_BUILTIN_BOARDS.map((b) => b.names)) as Record<string, string>,
+  es: Object.assign({}, ...ALL_BUILTIN_BOARDS.map((b) => b.namesEs ?? {})) as Record<string, string>,
 };
 
 // Nomi dei quartieri di tutti i tabelloni (restano in italiano: sono nomi propri).
-const GROUP_NAMES: Record<string, string> = Object.fromEntries(BOARDS.flatMap((b) => b.data.groups.map((g) => [g.id, g.name])));
+const GROUP_NAMES: Record<string, string> = Object.fromEntries(ALL_BUILTIN_BOARDS.flatMap((b) => b.data.groups.map((g) => [g.id, g.name])));
 
 // Il ruolo a cui punta una carta ("lusso") diventa la casella del tabellone in uso.
 const CARD_TARGET: Record<string, string> = Object.fromEntries(

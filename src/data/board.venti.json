@@ -1,0 +1,574 @@
+{
+  "currency": {
+    "name": "foulbuck",
+    "plural": "foulbucks",
+    "symbol": "Ƒ"
+  },
+  "startingMoney": 1500,
+  "targets": {
+    "partenza": "ve-partenza",
+    "lusso": "ve-puntafaro-2",
+    "studio": "ve-mulini-3"
+  },
+  "groups": [
+    {
+      "id": "casebianche",
+      "name": "Case Bianche",
+      "color": "#7d8fa3"
+    },
+    {
+      "id": "saline",
+      "name": "Saline",
+      "color": "#e8d9b5"
+    },
+    {
+      "id": "ulivi",
+      "name": "Uliveto",
+      "color": "#7a8c3c"
+    },
+    {
+      "id": "porticciolo",
+      "name": "Porticciolo",
+      "color": "#1f7a8c"
+    },
+    {
+      "id": "mulini",
+      "name": "Colle dei Mulini",
+      "color": "#b5651d"
+    },
+    {
+      "id": "grotte",
+      "name": "Scogliera",
+      "color": "#3b4f8f"
+    },
+    {
+      "id": "vigne",
+      "name": "Vigne sul Mare",
+      "color": "#7b3f6e"
+    },
+    {
+      "id": "puntafaro",
+      "name": "Punta del Faro",
+      "color": "#c84b59"
+    }
+  ],
+  "spaces": [
+    {
+      "type": "start",
+      "id": "ve-partenza",
+      "name": "Partenza: Porto dei Venti",
+      "salary": 200
+    },
+    {
+      "type": "property",
+      "id": "ve-casebianche-1",
+      "name": "Vicolo delle Case Bianche",
+      "group": "casebianche",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [
+        2,
+        13,
+        40,
+        105,
+        145,
+        180
+      ],
+      "mortgage": 30
+    },
+    {
+      "type": "card",
+      "id": "ve-quartiere-1",
+      "name": "Voci del Porto",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "ve-casebianche-2",
+      "name": "Scalinata del Pescatore",
+      "group": "casebianche",
+      "price": 60,
+      "housePrice": 50,
+      "rent": [
+        4,
+        25,
+        80,
+        210,
+        285,
+        365
+      ],
+      "mortgage": 30
+    },
+    {
+      "type": "tax",
+      "id": "ve-tassa-1",
+      "name": "Dazio del Porto",
+      "amount": 200
+    },
+    {
+      "type": "station",
+      "id": "ve-fermata-nord",
+      "name": "Traghetto Nord",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "ve-saline-1",
+      "name": "Saline di Ponente",
+      "group": "saline",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [
+        6,
+        40,
+        115,
+        310,
+        430,
+        545
+      ],
+      "mortgage": 50
+    },
+    {
+      "type": "card",
+      "id": "ve-sorte-1",
+      "name": "Rosa dei Venti",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "ve-saline-2",
+      "name": "Magazzino del Sale",
+      "group": "saline",
+      "price": 100,
+      "housePrice": 50,
+      "rent": [
+        6,
+        40,
+        115,
+        310,
+        430,
+        545
+      ],
+      "mortgage": 50
+    },
+    {
+      "type": "property",
+      "id": "ve-saline-3",
+      "name": "Vasche dell'Acqua Marina",
+      "group": "saline",
+      "price": 120,
+      "housePrice": 50,
+      "rent": [
+        8,
+        50,
+        155,
+        415,
+        570,
+        730
+      ],
+      "mortgage": 60
+    },
+    {
+      "type": "jail",
+      "id": "ve-caserma",
+      "name": "Fortino di Guardia (solo in visita)"
+    },
+    {
+      "type": "property",
+      "id": "ve-ulivi-1",
+      "name": "Frantoio dell'Olio",
+      "group": "ulivi",
+      "price": 140,
+      "housePrice": 100,
+      "rent": [
+        10,
+        65,
+        195,
+        520,
+        715,
+        910
+      ],
+      "mortgage": 70
+    },
+    {
+      "type": "utility",
+      "id": "ve-acquedotto",
+      "name": "Cisterna dell'Acqua Piovana",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [
+        4,
+        10
+      ]
+    },
+    {
+      "type": "property",
+      "id": "ve-ulivi-2",
+      "name": "Uliveto della Brezza",
+      "group": "ulivi",
+      "price": 140,
+      "housePrice": 100,
+      "rent": [
+        10,
+        65,
+        195,
+        520,
+        715,
+        910
+      ],
+      "mortgage": 70
+    },
+    {
+      "type": "property",
+      "id": "ve-ulivi-3",
+      "name": "Cantina del Vento",
+      "group": "ulivi",
+      "price": 160,
+      "housePrice": 100,
+      "rent": [
+        12,
+        80,
+        235,
+        625,
+        860,
+        1090
+      ],
+      "mortgage": 80
+    },
+    {
+      "type": "station",
+      "id": "ve-fermata-est",
+      "name": "Traghetto Est",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "ve-porticciolo-1",
+      "name": "Mercato del Pesce",
+      "group": "porticciolo",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [
+        14,
+        90,
+        275,
+        730,
+        1000,
+        1275
+      ],
+      "mortgage": 90
+    },
+    {
+      "type": "card",
+      "id": "ve-quartiere-2",
+      "name": "Voci del Porto",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "ve-porticciolo-2",
+      "name": "Banchina delle Ostriche",
+      "group": "porticciolo",
+      "price": 180,
+      "housePrice": 100,
+      "rent": [
+        14,
+        90,
+        275,
+        730,
+        1000,
+        1275
+      ],
+      "mortgage": 90
+    },
+    {
+      "type": "property",
+      "id": "ve-porticciolo-3",
+      "name": "Rimessa delle Reti",
+      "group": "porticciolo",
+      "price": 200,
+      "housePrice": 100,
+      "rent": [
+        16,
+        105,
+        310,
+        830,
+        1145,
+        1455
+      ],
+      "mortgage": 100
+    },
+    {
+      "type": "free",
+      "id": "ve-panchina",
+      "name": "Molo del Sole"
+    },
+    {
+      "type": "property",
+      "id": "ve-mulini-1",
+      "name": "Mulino del Maestrale",
+      "group": "mulini",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [
+        18,
+        115,
+        350,
+        935,
+        1285,
+        1640
+      ],
+      "mortgage": 110
+    },
+    {
+      "type": "card",
+      "id": "ve-sorte-2",
+      "name": "Rosa dei Venti",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "ve-mulini-2",
+      "name": "Mulino dello Scirocco",
+      "group": "mulini",
+      "price": 220,
+      "housePrice": 150,
+      "rent": [
+        18,
+        115,
+        350,
+        935,
+        1285,
+        1640
+      ],
+      "mortgage": 110
+    },
+    {
+      "type": "property",
+      "id": "ve-mulini-3",
+      "name": "Mulino della Tramontana",
+      "group": "mulini",
+      "price": 240,
+      "housePrice": 150,
+      "rent": [
+        20,
+        130,
+        390,
+        1040,
+        1430,
+        1820
+      ],
+      "mortgage": 120
+    },
+    {
+      "type": "station",
+      "id": "ve-fermata-sud",
+      "name": "Traghetto Sud",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "property",
+      "id": "ve-grotte-1",
+      "name": "Grotta Azzurra",
+      "group": "grotte",
+      "price": 260,
+      "housePrice": 130,
+      "rent": [
+        22,
+        170,
+        515,
+        1370,
+        1885,
+        2405
+      ],
+      "mortgage": 130
+    },
+    {
+      "type": "property",
+      "id": "ve-grotte-2",
+      "name": "Cala dei Gabbiani",
+      "group": "grotte",
+      "price": 260,
+      "housePrice": 130,
+      "rent": [
+        22,
+        170,
+        515,
+        1370,
+        1885,
+        2405
+      ],
+      "mortgage": 130
+    },
+    {
+      "type": "utility",
+      "id": "ve-centrale",
+      "name": "Servizio Vento di Mare",
+      "price": 150,
+      "mortgage": 75,
+      "diceMultiplier": [
+        4,
+        10
+      ]
+    },
+    {
+      "type": "property",
+      "id": "ve-grotte-3",
+      "name": "Belvedere della Scogliera",
+      "group": "grotte",
+      "price": 280,
+      "housePrice": 130,
+      "rent": [
+        24,
+        190,
+        560,
+        1495,
+        2060,
+        2620
+      ],
+      "mortgage": 140
+    },
+    {
+      "type": "goToJail",
+      "id": "ve-vai-in-caserma",
+      "name": "Mareggiata! Vai al Fortino"
+    },
+    {
+      "type": "property",
+      "id": "ve-vigne-1",
+      "name": "Vigneto sul Mare",
+      "group": "vigne",
+      "price": 300,
+      "housePrice": 160,
+      "rent": [
+        28,
+        230,
+        680,
+        1820,
+        2500,
+        3185
+      ],
+      "mortgage": 150
+    },
+    {
+      "type": "property",
+      "id": "ve-vigne-2",
+      "name": "Torre Saracena",
+      "group": "vigne",
+      "price": 300,
+      "housePrice": 160,
+      "rent": [
+        28,
+        230,
+        680,
+        1820,
+        2500,
+        3185
+      ],
+      "mortgage": 150
+    },
+    {
+      "type": "card",
+      "id": "ve-quartiere-3",
+      "name": "Voci del Porto",
+      "deck": "quartiere"
+    },
+    {
+      "type": "property",
+      "id": "ve-vigne-3",
+      "name": "Villa dei Venti",
+      "group": "vigne",
+      "price": 320,
+      "housePrice": 160,
+      "rent": [
+        30,
+        245,
+        730,
+        1950,
+        2680,
+        3410
+      ],
+      "mortgage": 160
+    },
+    {
+      "type": "station",
+      "id": "ve-fermata-ovest",
+      "name": "Traghetto Ovest",
+      "price": 200,
+      "mortgage": 100,
+      "rent": [
+        25,
+        50,
+        100,
+        200
+      ]
+    },
+    {
+      "type": "card",
+      "id": "ve-sorte-3",
+      "name": "Rosa dei Venti",
+      "deck": "sorte"
+    },
+    {
+      "type": "property",
+      "id": "ve-puntafaro-1",
+      "name": "Casa del Guardiano",
+      "group": "puntafaro",
+      "price": 350,
+      "housePrice": 200,
+      "rent": [
+        32,
+        175,
+        535,
+        1415,
+        1945,
+        2475
+      ],
+      "mortgage": 175
+    },
+    {
+      "type": "tax",
+      "id": "ve-tassa-2",
+      "name": "Pedaggio del Faro",
+      "amount": 100
+    },
+    {
+      "type": "property",
+      "id": "ve-puntafaro-2",
+      "name": "Faro Bianco e Rosso",
+      "group": "puntafaro",
+      "price": 400,
+      "housePrice": 200,
+      "rent": [
+        44,
+        240,
+        730,
+        1945,
+        2670,
+        3405
+      ],
+      "mortgage": 200
+    }
+  ]
+}

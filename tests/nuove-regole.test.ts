@@ -316,11 +316,11 @@ describe('nuove funzionalità e miglioramenti', () => {
     }
   });
 
-  it('Modalità Torneo a 3 tappe: progredisce su citta -> valle -> isola e accumula classifica', () => {
-    expect(TOURNAMENT_BOARDS).toEqual(['citta', 'valle', 'isola']);
+  it('Modalità Torneo a 3 tappe: progredisce su lago -> alpi -> venti e accumula classifica', () => {
+    expect(TOURNAMENT_BOARDS).toEqual(['lago', 'alpi', 'venti']);
     const players = [{ name: 'Anna' }, { name: 'Bot', isBot: true }];
     let tour = createTournament(players);
-    expect(currentTournamentBoard(tour)).toBe('citta');
+    expect(currentTournamentBoard(tour)).toBe('lago');
 
     for (let stage = 0; stage < 3; stage++) {
       const b = boardChoice(currentTournamentBoard(tour)).data;

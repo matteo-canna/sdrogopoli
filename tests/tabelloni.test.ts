@@ -96,13 +96,17 @@ describe('carte su tabelloni diversi', () => {
   it('il testo della carta nomina la casella del tabellone in uso', () => {
     const card = cards.cards.find((c) => c.id === 'sorte-02')!;
     expect(card.text).toContain('{space}');
-    const citta = cardText('sorte-02');
-    expect(citta).toContain('Riva dei Miliardari');
-    expect(citta).not.toContain('{space}');
-    setBoard('valle');
-    const valle = cardText('sorte-02');
-    expect(valle).toContain('Rifugio dei Miliardari');
+    const lago = cardText('sorte-02');
+    expect(lago).toContain('Grand Hotel del Lago');
+    expect(lago).not.toContain('{space}');
+    setBoard('alpi');
+    const alpi = cardText('sorte-02');
+    expect(alpi).toContain('Albergo della Vetta');
     setLang('en');
+    expect(cardText('sorte-02')).toContain('Albergo della Vetta');
+    // anche sui tabelloni di prima (partite salvate)
+    setLang('it');
+    setBoard('valle');
     expect(cardText('sorte-02')).toContain('Rifugio dei Miliardari');
   });
 });

@@ -3,13 +3,33 @@
 Si sceglie prima di iniziare, nella schermata iniziale. Il tabellone scelto resta per la prossima
 partita e finisce nel salvataggio, così una partita ripresa torna sul suo.
 
-| | Città sul Lago (`citta`) | Valle Stretta (`valle`) |
-| --- | --- | --- |
-| caselle | 40 (10 per lato) | 28 (7 per lato) |
-| quartieri | 8 | 6 |
-| vie in vendita | 22 | 15 |
-| fermate / servizi | 4 / 2 | 2 / 1 |
-| giri per finire (4 computer) | 48 (mediana) | 28 (mediana) |
+Da dicembre 2026 si scelgono tre tabelloni illustrati, fatti dalle immagini di Matteo:
+
+| | Lago dell'Imbarcadero (`lago`) | Passo Alpino (`alpi`) | Isola dei Venti (`venti`) |
+| --- | --- | --- | --- |
+| caselle | 40 | 40 | 40 |
+| quartieri | 8 | 8 | 8 |
+| vie in vendita | 22 | 22 | 22 |
+| fermate / servizi | 4 / 2 | 4 / 2 | 4 / 2 |
+| Partenza / prigione | Imbarcadero / Capitaneria | Passo Alpino / Rifugio di Sosta | Porto dei Venti / Fortino di Guardia |
+
+Prezzi, affitti, case, ipoteche e tasse sono quelli già bilanciati del tabellone classico, casella
+per casella (lo controlla `tests/tabelloni-illustrati.test.ts`): cambiano nomi, colori e disegno.
+
+- Il disegno del centro è in `src/assets/images/board_<id>.jpg` (1024×1024), elencato in
+  `src/ui/boardArt.ts`. Viene dalle foto in prospettiva: raddrizzato, tolte le pieghe del cartone
+  e (sul Passo Alpino) le pedine dipinte, coperte con alberi presi dallo stesso disegno. Le
+  scritte storpiate delle immagini (caselle, prezzi) non si usano: caselle e nomi stanno nel JSON.
+- 2D: il disegno è lo sfondo del centro del tabellone (`.center.has-art`).
+- 3D: il disegno è il suolo del centro; sopra spuntano pochi pezzi 3D messi sopra quelli dipinti
+  (`buildIllustrated` in `src/ui/three/city.ts`): mulini con le pale che girano, faro con il fascio
+  di luce e barche intorno all'isola; funivia con due cabine, trenino a cremagliera e fumo dagli
+  chalet sul Passo Alpino; battello a vapore, barche a vela e fontana sul Lago.
+
+I tabelloni di prima (Città sul Lago `citta`, Valle Stretta `valle`, Isola delle Dune `isola`)
+non si scelgono più ma restano in `LEGACY_BOARDS`: servono per riprendere partite salvate,
+repliche e file vecchi. Chi aveva scelto uno di quelli riparte dal Lago. I test del motore usano
+ancora le caselle della Città sul Lago come banco di prova (`tests/setup.ts`).
 
 I rapporti di equilibrio li scrivono `npm run simula` (`docs/bilanciamento.md`) e
 `npm run simula:valle` (`docs/bilanciamento-valle.md`).

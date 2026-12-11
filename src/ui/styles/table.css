@@ -60,6 +60,12 @@ body:has(.game) { background: #0c2619; background-image: var(--tbl-felt); backgr
     var(--tbl-centre);
   color: var(--tbl-tile-ink);
 }
+/* tabelloni illustrati: il disegno occupa tutto il centro, le scritte stanno sopra su targhette piene */
+.game .center.has-art {
+  background: var(--board-art) center / cover no-repeat, var(--tbl-centre);
+  box-shadow: inset 0 0 0 2px rgba(26, 33, 29, 0.35), inset 0 0 24px rgba(0, 0, 0, 0.25);
+}
+.game .center.has-art .center-dice .dice { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45)); }
 .game .center .title {
   display: inline-block; margin: 4px 0 6px; padding: 0.14em 0.6em; border-radius: 10px;
   font-family: var(--font-title); font-size: 2.05em; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: #fff8e3; text-shadow: none;

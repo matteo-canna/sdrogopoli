@@ -59,14 +59,14 @@ test('tabellone con le frecce: una sola sosta del Tab, Invio apre la carta, Esc 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const id = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.space);
-  expect(id).toBe('periferia-2');
+  expect(id).toBe('lg-pescatori-2');
   await page.keyboard.press('Enter');
   await expect(page.locator('.space-card')).toBeVisible();
   await expect(page.locator('#annunci')).toContainText('Carta aperta');
-  await expect(page.locator('.board [data-space="periferia-2"]')).toBeFocused();
+  await expect(page.locator('.board [data-space="lg-pescatori-2"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.space-card')).toHaveCount(0);
-  await expect(page.locator('.board [data-space="periferia-2"]')).toBeFocused();
+  await expect(page.locator('.board [data-space="lg-pescatori-2"]')).toBeFocused();
 });
 
 test('impostazioni: testo, movimento e volumi si salvano e valgono subito', async ({ page }) => {

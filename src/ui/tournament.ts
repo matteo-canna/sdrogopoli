@@ -4,7 +4,7 @@ import { standings } from './summary';
 import { readPref, removePref, writePref } from './prefs';
 
 export const TOURNAMENT_KEY = 'sdrogopoli-torneo';
-export const TOURNAMENT_BOARDS = ['citta', 'valle', 'isola'] as const;
+export const TOURNAMENT_BOARDS = ['lago', 'alpi', 'venti'] as const;
 export type TournamentBoardId = (typeof TOURNAMENT_BOARDS)[number];
 
 export interface TournamentStageResult {

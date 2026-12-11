@@ -9,7 +9,7 @@ import cantiereEnJson from './cards.cantiere.en.json';
 import cantiereEsJson from './cards.cantiere.es.json';
 import { boardChoice, DEFAULT_BOARD, type BoardChoice } from './boards';
 
-export { BOARDS, DEFAULT_BOARD, addCustomBoard, boardChoice, customBoards, isBuiltinBoard, removeCustomBoard, type BoardChoice } from './boards';
+export { ALL_BUILTIN_BOARDS, BOARDS, DEFAULT_BOARD, LEGACY_BOARDS, isLegacyBoard, addCustomBoard, boardChoice, customBoards, isBuiltinBoard, removeCustomBoard, type BoardChoice } from './boards';
 
 export const cards = cardsJson as CardsData;
 export const cantiereCards = cantiereJson as CardsData;

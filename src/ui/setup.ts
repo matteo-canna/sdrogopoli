@@ -20,15 +20,7 @@ import { backgroundHtml } from './setupBackground';
 import { audio } from './audio';
 import { clearTournament, loadTournament, tournamentStandings } from './tournament';
 import splashHeroArt from '../assets/images/splash_hero_diorama_1797003038653.jpg';
-import boardCittaArt from '../assets/images/board_citta_art_1797003041511.jpg';
-import boardValleArt from '../assets/images/board_valle_art_1797003041787.jpg';
-import boardIsolaArt from '../assets/images/board_isola_art_1797003042571.jpg';
-
-const BOARD_ART: Record<string, string> = {
-  citta: boardCittaArt,
-  valle: boardValleArt,
-  isola: boardIsolaArt,
-};
+import { BOARD_ART } from './boardArt';
 
 // posti nella schermata iniziale: i primi 4 si vedono subito, gli altri con "Aggiungi giocatore"
 // (oltre l'8° solo nella modalità demo)
@@ -93,6 +85,9 @@ function chooseBoard(id: string): void {
   setBoard(id);
   writePref(KEYS.board, currentBoard());
   refreshBoards();
+  // lo sfondo mostra il tabellone scelto
+  const bg = document.querySelector('.setup-bg');
+  if (bg) bg.outerHTML = backgroundHtml(loadSettings().background);
 }
 
 function propertyCount(): number {
