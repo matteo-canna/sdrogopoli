@@ -1,0 +1,54 @@
+/* ---------- pedine illustrate (figurine con sfondo trasparente, public/pedine) ---------- */
+.piece-img, .tile-img, .chip-img, .pawn-img, .look-figure-img {
+  display: block; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+
+/* dischetti rotondi (posti, riepilogo, finestra, colori occupati, chi è al tavolo online):
+   la figurina esce un po' dal bordo in alto, come una pedina vista da vicino */
+.avatar, .look-btn-emoji, .member-emoji, .swatch-owner { overflow: visible; }
+.avatar .piece-img { width: 118%; height: 118%; margin-top: -22%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.setup .look-btn { overflow: visible; }
+.look-btn-emoji { display: grid; place-items: end center; width: 100%; height: 100%; }
+.look-btn-emoji .piece-img { width: 100%; height: 128%; margin-top: -30%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
+.swatch-owner .piece-img { width: 82%; height: 92%; margin: auto; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.member-emoji { display: inline-block; width: 1.9em; height: 2.2em; vertical-align: middle; }
+.member-emoji .piece-img { width: 100%; height: 100%; }
+.chip-img { display: inline-block; width: 1.6em; height: 1.9em; vertical-align: middle; margin: -0.35em 0.15em -0.35em -0.25em; }
+
+/* finestra di scelta: tessere con la figurina e anteprima grande su un piedistallo del colore */
+.tile-img { width: 100%; height: 76px; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); }
+.setup .look-tile { padding: 8px 6px 10px; }
+.look-figure {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px 22px; box-sizing: border-box;
+  container-type: size;
+}
+.look-plinth {
+  position: absolute; left: 50%; bottom: 12px; width: 44cqh; height: 8cqh; transform: translateX(-50%);
+  border-radius: 50%; background: color-mix(in srgb, var(--c) 85%, #000);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(232, 195, 107, 0.45);
+}
+.look-figure-img { position: relative; }
+.look-figure-img { width: 100%; height: 100%; min-height: 0; object-position: 50% 100%; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.5)); animation: figure-in 0.45s var(--bounce, ease-out); }
+@keyframes figure-in { from { transform: translateY(10px) scale(0.92); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .look-figure-img { animation: none; } }
+
+/* tabellone 2D: figurina in piedi su una basetta del colore del giocatore, con la sigla */
+.pawn.art, .game .pawn.art {
+  --size: clamp(16px, calc(var(--tile) * 0.62), 34px);
+  position: relative; width: calc(var(--size) * 0.78); height: calc(var(--size) * 1.18);
+  border: 0; border-radius: 0; background: none; box-shadow: none; display: inline-block;
+}
+.pawn.art::before {
+  content: ''; position: absolute; left: -8%; right: -8%; bottom: -4%; height: 26%;
+  border-radius: 50%; background: var(--c); border: 1.5px solid #fff; box-shadow: 0 0 0 1px #111, 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+.pawn-img { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55)); }
+.pawn-mark {
+  position: absolute; right: -34%; bottom: -8%; min-width: calc(var(--size) * 0.42); height: calc(var(--size) * 0.42); padding: 0 2px;
+  display: grid; place-items: center; border-radius: 999px; border: 1px solid #fff; box-shadow: 0 0 0 1px #111;
+  font-size: calc(var(--size) * 0.28); font-weight: 800; line-height: 1;
+}
+.pawn.art + .pawn.art { margin-left: calc(var(--size) * -0.22); }
+.pawns.crowd .pawn.art + .pawn.art { margin-left: calc(var(--size) * -0.5); }
+.pawn.art.now, .game .pawn.art.now { z-index: 2; box-shadow: none; }
+.pawn.art.now::before { box-shadow: 0 0 0 1px #111, 0 0 0 3px var(--tbl-brass, #e1b552), 0 2px 4px rgba(0, 0, 0, 0.5); }

@@ -6,7 +6,7 @@ import type { Transport } from '../net/transport';
 import { BroadcastTransport } from '../net/broadcast';
 import { MAX_SEATS } from '../net/host';
 import { BOARDS, DEFAULT_BOARD } from '../data';
-import { CHARACTERS, characterDef } from './characters';
+import { CHARACTERS, characterDef, characterImg } from './characters';
 import { escapeHtml } from './view';
 import { boardTitle, t, tn } from '../i18n';
 
@@ -113,7 +113,7 @@ export function renderLobby(app: HTMLElement, view: LobbyView, h: LobbyHandlers)
           <input maxlength="20" value="${escapeHtml(view.name)}" data-lobby-name autocomplete="nickname">
         </label>
         <div class="look-group" role="radiogroup" aria-label="${t('look.character')}">
-          ${CHARACTERS.map((c) => `<button type="button" class="chip-btn" role="radio" aria-checked="${c.id === view.look.character}" data-lobby-character="${c.id}">${c.emoji} ${c.label}</button>`).join('')}
+          ${CHARACTERS.map((c) => `<button type="button" class="chip-btn" role="radio" aria-checked="${c.id === view.look.character}" data-lobby-character="${c.id}">${characterImg(c.id, 'chip-img')} ${c.label}</button>`).join('')}
         </div>
       </section>
       <section class="card" aria-labelledby="members-title">
@@ -146,7 +146,7 @@ export function renderLobby(app: HTMLElement, view: LobbyView, h: LobbyHandlers)
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!b) return;
     if (b.dataset.lobbyCharacter) {
-      look = { ...look, character: b.dataset.lobbyCharacter, item: characterDef(b.dataset.lobbyCharacter).defaultItem };
+      look = { ...look, character: b.dataset.lobbyCharacter, item: '' };
       main.querySelectorAll<HTMLElement>('[data-lobby-character]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
       h.onProfile(nameInput.value.trim() || name, look);
     } else if (b.hasAttribute('data-copy')) {
@@ -181,7 +181,7 @@ export function updateLobby(app: HTMLElement, view: LobbyView): void {
         .map((m) => {
           const def = characterDef(m.look?.character ?? '');
           const you = m.id === view.meId;
-          return `<li style="--c:${escapeHtml(m.look?.color ?? 'var(--line)')}"><span class="member-emoji" aria-hidden="true">${def.emoji}</span>
+          return `<li style="--c:${escapeHtml(m.look?.color ?? 'var(--line)')}"><span class="member-emoji" aria-hidden="true">${characterImg(def.id)}</span>
             <span class="member-name">${escapeHtml(m.name)}${you ? ` <small>(${t('lobby.youShort')})</small>` : ''}</span>
             <span class="member-state">${m.host ? `🏠 ${t('lobby.isHost')}` : m.ready ? `✅ ${t('lobby.ready')}` : `⏳ ${t('lobby.notReady')}`}</span></li>`;
         })

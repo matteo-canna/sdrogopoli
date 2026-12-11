@@ -43,7 +43,7 @@ describe('frasi in italiano, inglese e spagnolo', () => {
       ...SPEEDS.map((s) => `speed.${s.id}`),
       ...Object.values(SKY_LABELS).map(([, k]) => k),
       ...TIP_IDS.flatMap((id) => [`tip.${id}.title`, `tip.${id}.text`]),
-      ...CHARACTERS.flatMap((c) => Object.keys(c.items).map((m) => `item.${m}`)),
+      ...CHARACTERS.map((c) => `char.${c.id}`),
       ...Array.from({ length: 12 }, (_, i) => `color.${i}`),
       ...BOARDS.flatMap((b) => [`board.${b.id}`, `boardText.${b.id}`]),
       ...TEXT_SIZES.map((x) => `settings.text.${x.id}`),

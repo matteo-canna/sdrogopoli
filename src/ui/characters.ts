@@ -1,205 +1,56 @@
-// Catalogo dei personaggi-pedina e scelte di aspetto.
-// Due famiglie: i modelli scaricati (KayKit di Kay Lousberg, licenza CC0, in public/characters)
-// e le "figure", costruite con forme semplici dentro src/ui/three/figures.ts (niente file, niente
-// licenze di terzi). Di tutti e due si carica solo quello scelto.
-import type { Appearance, BaseStyleId, FinishId, Player } from '../engine';
+// Catalogo delle pedine: 20 personaggi illustrati (immagini con sfondo trasparente in public/pedine,
+// ritagliate dal foglio originale del gioco). In 2D si mostrano come figurine, in 3D come sagome
+// in piedi sul tabellone (src/ui/three/characters3d.ts).
+import type { Appearance, Player } from '../engine';
 import { t, type MsgKey } from '../i18n';
 import { EXTRA_COLORS } from './achievements';
 
 export interface CharacterDef {
   id: string;
   label: string;
+  // emoji usata dove c'è solo testo (annunci, schermata di caricamento)
   emoji: string;
-  // true: pedina costruita con forme semplici (niente file da scaricare)
-  figure?: boolean;
-  // pedine da collezione (src/ui/three/collection.ts): reparto in cui compaiono nell'editor
-  collection?: CollectionGroup;
-  // colore dei dettagli proposto per le pedine da collezione
-  defaultAccent?: string;
-  // file in public/characters (vuoto per le figure)
-  file: string;
-  // nome della mesh del copricapo (null se non ne ha)
-  hat: string | null;
-  // nome della mesh del mantello (null se non ne ha)
-  cape: string | null;
-  // oggetti che può tenere in mano: nome mesh → etichetta in italiano (in pagina si usa itemName)
-  items: Record<string, string>;
-  // oggetto in mano proposto all'inizio
-  defaultItem: string;
 }
 
-export const CHARACTERS: CharacterDef[] = [
-  {
-    id: 'knight',
-    get label() {
-      return t('char.knight');
-    },
-    emoji: '🛡️',
-    file: 'Knight.glb',
-    hat: 'Knight_Helmet',
-    cape: 'Knight_Cape',
-    items: { Round_Shield: 'Scudo tondo', Badge_Shield: 'Scudo con stemma', Rectangle_Shield: 'Scudo grande', '1H_Sword': 'Spada' },
-    defaultItem: 'Badge_Shield',
-  },
-  {
-    id: 'barbarian',
-    get label() {
-      return t('char.barbarian');
-    },
-    emoji: '🍺',
-    file: 'Barbarian.glb',
-    hat: 'Barbarian_Hat',
-    cape: 'Barbarian_Cape',
-    items: { Mug: 'Boccale', Barbarian_Round_Shield: 'Scudo di legno', '1H_Axe': 'Ascia' },
-    defaultItem: 'Mug',
-  },
-  {
-    id: 'mage',
-    get label() {
-      return t('char.mage');
-    },
-    emoji: '🪄',
-    file: 'Mage.glb',
-    hat: 'Mage_Hat',
-    cape: 'Mage_Cape',
-    items: { Spellbook: 'Libro', Spellbook_open: 'Libro aperto', '1H_Wand': 'Bacchetta', '2H_Staff': 'Bastone' },
-    defaultItem: 'Spellbook',
-  },
-  {
-    id: 'rogue',
-    get label() {
-      return t('char.rogue');
-    },
-    emoji: '🗡️',
-    file: 'Rogue.glb',
-    hat: null,
-    cape: 'Rogue_Cape',
-    items: { Throwable: 'Bomba', Knife: 'Pugnale', '1H_Crossbow': 'Balestra' },
-    defaultItem: '',
-  },
-  {
-    id: 'hooded',
-    get label() {
-      return t('char.hooded');
-    },
-    emoji: '🥷',
-    file: 'Rogue_Hooded.glb',
-    hat: null,
-    cape: 'Rogue_Cape',
-    items: { Throwable: 'Bomba', Knife: 'Pugnale', '1H_Crossbow': 'Balestra' },
-    defaultItem: '',
-  },
-  // Figure: costruite con forme semplici, senza niente da scaricare.
-  {
-    id: 'robot',
-    get label() {
-      return t('char.robot');
-    },
-    emoji: '🤖',
-    figure: true,
-    file: '',
-    hat: null,
-    cape: null,
-    items: {},
-    defaultItem: '',
-  },
-  {
-    id: 'gatto',
-    get label() {
-      return t('char.gatto');
-    },
-    emoji: '🐈',
-    figure: true,
-    file: '',
-    hat: null,
-    cape: null,
-    items: {},
-    defaultItem: '',
-  },
-  {
-    id: 'astronauta',
-    get label() {
-      return t('char.astronauta');
-    },
-    emoji: '🧑‍🚀',
-    figure: true,
-    file: '',
-    hat: null,
-    cape: null,
-    items: {},
-    defaultItem: '',
-  },
+const PIECES: [string, string][] = [
+  ['banchiere', '💰'],
+  ['poliziotto', '👮'],
+  ['ladro', '🦹'],
+  ['muratore', '👷'],
+  ['signora', '👒'],
+  ['detective', '🕵️'],
+  ['sindaco', '📣'],
+  ['pilota', '🏎️'],
+  ['chef', '👨‍🍳'],
+  ['dottoressa', '🩺'],
+  ['affarista', '💼'],
+  ['postino', '✉️'],
+  ['giornalista', '📰'],
+  ['aviatore', '🛩️'],
+  ['pompiere', '🚒'],
+  ['atleta', '🏆'],
+  ['capitano', '⚓'],
+  ['mago', '🎩'],
+  ['pasticcera', '🎂'],
+  ['giardiniere', '🌷'],
 ];
 
-// Pedine da collezione: 10 personaggi articolati e 20 oggetti, costruiti nel codice
-// (src/ui/three/models.ts e figurines.ts) e caricati solo da chi ne sceglie una.
-export type CollectionGroup = 'personaggi' | 'veicoli' | 'icone' | 'lusso' | 'cultura';
-export const COLLECTION_GROUPS: CollectionGroup[] = ['personaggi', 'veicoli', 'icone', 'lusso', 'cultura'];
+export const CHARACTERS: CharacterDef[] = PIECES.map(([id, emoji]) => ({
+  id,
+  get label() {
+    return t(`char.${id}` as MsgKey);
+  },
+  emoji,
+}));
 
-const COLLECTION: [string, string, CollectionGroup, string][] = [
-  ['char_driver', '🏁', 'personaggi', '#f4b400'],
-  ['char_knight', '⚔️', 'personaggi', '#f4b400'],
-  ['char_samurai', '⛩️', 'personaggi', '#f4b400'],
-  ['char_diver', '🤿', 'personaggi', '#f4b400'],
-  ['char_astronaut', '👨‍🚀', 'personaggi', '#ff9f1a'],
-  ['char_steampunk', '⚙️', 'personaggi', '#00d2d3'],
-  ['char_tycoon', '🎩', 'personaggi', '#f4b400'],
-  ['char_venetian', '🎭', 'personaggi', '#f4b400'],
-  ['char_android', '🦾', 'personaggi', '#00d2d3'],
-  ['char_wizard', '🧙', 'personaggi', '#f4b400'],
-  ['f1', '🏎️', 'veicoli', '#f4b400'],
-  ['vespa', '🛵', 'veicoli', '#ffffff'],
-  ['vintage_car', '🚗', 'veicoli', '#f4b400'],
-  ['yacht', '⛵', 'veicoli', '#00d2d3'],
-  ['biplane', '✈️', 'veicoli', '#f4b400'],
-  ['camera', '📷', 'icone', '#ff4757'],
-  ['moka', '☕', 'icone', '#f4b400'],
-  ['lighthouse', '🗼', 'icone', '#ffffff'],
-  ['globe', '🌍', 'icone', '#f4b400'],
-  ['rocket', '🚀', 'icone', '#ff9f1a'],
-  ['chess_knight', '♞', 'lusso', '#f4b400'],
-  ['pocket_watch', '🕰️', 'lusso', '#f4b400'],
-  ['crown', '👑', 'lusso', '#f4b400'],
-  ['diamond', '💎', 'lusso', '#f4b400'],
-  ['skyscraper', '🏛️', 'lusso', '#f4b400'],
-  ['guitar', '🎸', 'cultura', '#ffffff'],
-  ['gramophone', '📻', 'cultura', '#f4b400'],
-  ['arcade', '🕹️', 'cultura', '#00d2d3'],
-  ['anchor', '⚓', 'cultura', '#f4b400'],
-  ['telescope', '🔭', 'cultura', '#f4b400'],
-];
-
-for (const [id, emoji, group, accent] of COLLECTION) {
-  CHARACTERS.push({
-    id,
-    get label() {
-      return t(`char.${id}` as MsgKey);
-    },
-    emoji,
-    collection: group,
-    defaultAccent: accent,
-    file: '',
-    hat: null,
-    cape: null,
-    items: {},
-    defaultItem: '',
-  });
+// Indirizzo dell'immagine della pedina.
+export function characterArt(id: string): string {
+  return `${import.meta.env.BASE_URL}pedine/${characterDef(id).id}.webp`;
 }
 
-// Finiture e basette delle pedine da collezione, nell'ordine in cui si propongono.
-export const FINISHES: FinishId[] = ['real', 'pewter', 'gold', 'bronze', 'chrome', 'porcelain'];
-export const BASE_STYLES: BaseStyleId[] = ['minimal', 'marble', 'walnut', 'coin', 'carbon', 'none'];
-// Colori dei dettagli (oro, argento…) tra cui scegliere.
-export const ACCENT_CHOICES = ['#f4b400', '#ffffff', '#1e272e', '#ff4757', '#00d2d3', '#ff9f1a', '#a55eea', '#2ed573', '#cbd5e1', '#b45309'];
-
-// Aspetto completo di una pedina da collezione: finitura, dettagli e basetta validi.
-export function collectionLook(look: Appearance): Required<Pick<Appearance, 'finish' | 'accentColor' | 'baseStyle'>> {
-  const def = characterDef(look.character);
-  return {
-    finish: look.finish && FINISHES.includes(look.finish) ? look.finish : 'real',
-    accentColor: look.accentColor && /^#[0-9a-f]{6}$/i.test(look.accentColor) ? look.accentColor : def.defaultAccent ?? '#f4b400',
-    baseStyle: look.baseStyle && BASE_STYLES.includes(look.baseStyle) ? look.baseStyle : 'minimal',
-  };
+// Figurina della pedina come <img> (decorativa: il nome si legge accanto o nell'etichetta).
+export function characterImg(id: string, cls = 'piece-img'): string {
+  return `<img class="${cls}" src="${characterArt(id)}" alt="" draggable="false" decoding="async">`;
 }
 
 // Colori tra cui scegliere: uno diverso per ciascun posto, nello stesso ordine (gli ultimi 4 servono alla modalità demo).
@@ -213,27 +64,29 @@ export function colorName(hex: string): string {
   return extra ? t(`color.${extra[0]}` as MsgKey) : hex;
 }
 
-// Nome dell'oggetto in mano nella lingua scelta.
-export function itemName(mesh: string): string {
-  return t(`item.${mesh}` as MsgKey);
-}
-
 export function characterDef(id: string): CharacterDef {
   return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
 }
 
-// Personaggio proposto a ciascun posto: i primi cinque tutti diversi, poi si ricomincia.
-const SEAT_CHARACTERS = [0, 2, 1, 4, 3, 1, 0, 2, 3, 4, 2, 0];
-
-// Aspetto proposto per il posto i (personaggi e colori diversi).
-export function defaultAppearance(seat: number): Appearance {
-  const def = CHARACTERS[SEAT_CHARACTERS[seat % SEAT_CHARACTERS.length]];
-  return { character: def.id, color: COLOR_CHOICES[seat % COLOR_CHOICES.length], hat: true, cape: true, item: def.defaultItem };
+export function knownCharacter(id: string | undefined): boolean {
+  return CHARACTERS.some((c) => c.id === id);
 }
 
-// Aspetto di un giocatore; le partite salvate prima dei personaggi usano quello predefinito.
+// Pedina proposta a ciascun posto: tutte diverse, nell'ordine del foglio.
+const SEAT_CHARACTERS = ['banchiere', 'poliziotto', 'chef', 'signora', 'pompiere', 'mago', 'detective', 'pasticcera', 'aviatore', 'muratore', 'dottoressa', 'capitano'];
+
+// Aspetto proposto per il posto i (pedine e colori diversi).
+export function defaultAppearance(seat: number): Appearance {
+  return { character: SEAT_CHARACTERS[seat % SEAT_CHARACTERS.length], color: COLOR_CHOICES[seat % COLOR_CHOICES.length], hat: true, cape: true, item: '' };
+}
+
+// Aspetto di un giocatore; le partite salvate prima delle pedine illustrate (cavalieri, robot,
+// statuette…) ricevono la pedina illustrata del loro posto e tengono il colore.
 export function appearanceOf(p: Pick<Player, 'id' | 'appearance'>): Appearance {
-  return p.appearance ?? defaultAppearance(p.id);
+  const look = p.appearance;
+  if (!look) return defaultAppearance(p.id);
+  if (knownCharacter(look.character)) return look;
+  return { ...defaultAppearance(p.id), color: look.color };
 }
 
 export function playerColor(p: Pick<Player, 'id' | 'appearance'>): string {
