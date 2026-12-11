@@ -1,7 +1,7 @@
 // Schermata iniziale: chi gioca, personaggi, regole della casa e classifica tra amici.
 import { BOARDS, DEFAULT_BOARD, board, currentBoard, setBoard } from '../data';
 import { savedBoards } from './boardStore';
-import { BOT_LEVELS, BOT_STYLES, PRESETS, SHARE_CUT, SHARES_PER_GROUP, WHEEL_EVERY, estimatedMinutes, type BotStyle, DEMO_MAX_PLAYERS, DEMO_ROUNDS, DEMO_SEAT_BONUS, MAX_PLAYERS, MIN_PLAYERS, QUICK_START_PROPERTIES, QUICK_START_TWO_PLAYERS, SEAT_BONUS, demoRules, type GameRules, type PlayerSetup } from '../engine';
+import { BOT_LEVELS, BOT_STYLES, PRESETS, SCENARIOS, SHARE_CUT, SHARES_PER_GROUP, WHEEL_EVERY, estimatedMinutes, type BotStyle, DEMO_MAX_PLAYERS, DEMO_ROUNDS, DEMO_SEAT_BONUS, MAX_PLAYERS, MIN_PLAYERS, QUICK_START_PROPERTIES, QUICK_START_TWO_PLAYERS, SEAT_BONUS, demoRules, type GameRules, type PlayerSetup } from '../engine';
 import { reportUrl } from './report';
 import { DESKTOP } from './platform';
 import { FILE_EXT, MAX_SLOTS, OLD_FILE_EXT, type Slot } from './slots';
@@ -18,6 +18,17 @@ import { DAILY_ROUNDS, dailyPlayers, dailySeed, dailyText, dayId, parseDaily } f
 import { loadSettings, openSettings } from './settings';
 import { backgroundHtml } from './setupBackground';
 import { audio } from './audio';
+import { clearTournament, loadTournament, tournamentStandings } from './tournament';
+import splashHeroArt from '../assets/images/splash_hero_diorama_1797003038653.jpg';
+import boardCittaArt from '../assets/images/board_citta_art_1797003041511.jpg';
+import boardValleArt from '../assets/images/board_valle_art_1797003041787.jpg';
+import boardIsolaArt from '../assets/images/board_isola_art_1797003042571.jpg';
+
+const BOARD_ART: Record<string, string> = {
+  citta: boardCittaArt,
+  valle: boardValleArt,
+  isola: boardIsolaArt,
+};
 
 // posti nella schermata iniziale: i primi 4 si vedono subito, gli altri con "Aggiungi giocatore"
 // (oltre l'8° solo nella modalità demo)
@@ -39,16 +50,34 @@ export interface SetupChoice {
 import { avatarHtml, closePicker, destroyPreview, initPicker, openPicker, pickerDialogHtml, setupLooks } from './lookPicker';
 export { setupLooks, destroyPreview };
 
-// I tabelloni da scegliere: quelli del gioco e quelli fatti con l'editor in questo browser.
+// I tabelloni da scegliere: quelli del gioco (con illustrazione) e quelli fatti con l'editor in questo browser.
 function boardListHtml(checked = currentBoard()): string {
-  const builtin = BOARDS.map((b) => ({ id: b.id, title: t(`board.${b.id}` as MsgKey), text: t(`boardText.${b.id}` as MsgKey) }));
+  const builtin = BOARDS.map((b) => ({
+    id: b.id,
+    title: t(`board.${b.id}` as MsgKey),
+    text: t(`boardText.${b.id}` as MsgKey),
+    art: BOARD_ART[b.id] ?? '',
+  }));
   const mine = savedBoards().map((b) => ({
     id: b.id,
     title: escapeHtml(boardTitle(b.id, b.data)),
     text: t('boardText.custom', { spaces: b.data.spaces.length, groups: b.data.groups.length }),
+    art: '',
   }));
   return [...builtin, ...mine]
-    .map((b) => `<label class="preset"><input type="radio" name="board" value="${b.id}" ${b.id === checked ? 'checked' : ''}><span><strong>${b.title}</strong><small>${b.text}</small></span></label>`)
+    .map(
+      (b) => `<label class="preset board-card">
+        <input type="radio" name="board" value="${b.id}" ${b.id === checked ? 'checked' : ''}>
+        <span class="board-card-inner">
+          <span class="board-art ${b.art ? '' : 'board-art-custom'}" aria-hidden="true">${
+            b.art
+              ? `<img src="${b.art}" alt="" loading="lazy" decoding="async">`
+              : '<span class="board-art-glyph">🗺️</span>'
+          }<span class="board-art-check">✓</span></span>
+          <span class="board-copy"><strong>${b.title}</strong><small>${b.text}</small></span>
+        </span>
+      </label>`,
+    )
     .join('');
 }
 
@@ -163,6 +192,12 @@ export interface OnlineOffer {
   onJoin: (code: string) => boolean;
 }
 
+export interface ExtraModesOffer {
+  onScenario: (scenarioId: string, humanName: string) => void;
+  onStartTournament: (players: PlayerSetup[], rules: Partial<GameRules>) => void;
+  onResumeTournament: () => void;
+}
+
 function onlineHtml(): string {
   return `<section class="card online-card" aria-labelledby="online-title">
         <h2 id="online-title">🌐 ${t('setup.onlineTitle')}</h2>
@@ -232,6 +267,12 @@ export function renderGoals(): string {
   const stats = profileRows(p.profile, (n) => `${board.currency.symbol} ${n}`)
     .map((r) => `<li><span>${escapeHtml(r.label)}</span><strong>${escapeHtml(r.value)}</strong></li>`)
     .join('');
+  const historyRows = (p.profile.history ?? [])
+    .map((h) => {
+      const res = h.won ? `🏆 ${t('profile.won')}` : t('profile.lost', { place: h.place });
+      return `<li>${escapeHtml(t('profile.historyRow', { date: h.date, board: boardTitle(h.board), result: res, rounds: h.rounds, worth: `${board.currency.symbol} ${h.worth}` }))}</li>`;
+    })
+    .join('');
   return `<details class="goals">
       <summary>🎖️ ${t('goals.title2', { done: have.size, all: ACHIEVEMENTS.length })}</summary>
       <h4>${t('profile.title')}</h4>
@@ -242,12 +283,60 @@ export function renderGoals(): string {
       </div>
       <p class="hint">${t('profile.hint')}</p>
       <p class="profile-msg" data-profile-msg hidden></p>
+      <h4>📜 ${t('profile.history')}</h4>
+      ${historyRows ? `<ul class="profile-history">${historyRows}</ul>` : `<p class="hint">${t('profile.historyEmpty')}</p>`}
       ${chooser}
       <ul class="goal-list">${rows}</ul>
     </details>`;
 }
 
-export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice: SetupChoice) => void, resume?: ResumeOffer, slots?: SlotsOffer, online?: OnlineOffer): void {
+function renderScenariosCard(): string {
+  const items = SCENARIOS.map(
+    (sc) => `<li class="scenario-item">
+      <div><strong>${t(`scenario.${sc.id}` as MsgKey)}</strong><br><small>${t(`scenarioText.${sc.id}` as MsgKey)}</small></div>
+      <button type="button" data-scenario="${sc.id}">${t('scenarios.play')}</button>
+    </li>`,
+  ).join('');
+  return `<section class="card scenarios-card" aria-labelledby="scenarios-title">
+    <h2 id="scenarios-title">🎬 ${t('scenarios.title')}</h2>
+    <p>${t('scenarios.intro')}</p>
+    <ul class="scenario-list">${items}</ul>
+  </section>`;
+}
+
+function renderTournamentCard(): string {
+  const tour = loadTournament();
+  const active = tour && !tour.completed;
+  const rows = tour
+    ? `<ol class="tournament-mini">${tournamentStandings(tour)
+        .map((r) => `<li><span>${r.isBot ? '🤖 ' : ''}${escapeHtml(r.name)}</span><strong>${t('tournament.points', { n: r.points })}</strong></li>`)
+        .join('')}</ol>`
+    : '';
+  return `<section class="card tournament-card" aria-labelledby="tournament-title">
+    <h2 id="tournament-title">🏆 ${t('tournament.title')}</h2>
+    <p>${t('tournament.intro')}</p>
+    ${rows}
+    <div class="daily-buttons">
+      ${
+        active
+          ? `<button type="button" class="primary" data-tournament-resume>${t('tournament.resume', { stage: tour.stage + 1, total: tour.boards.length })}</button>
+             <button type="button" data-tournament-reset>${t('tournament.reset')}</button>`
+          : `<button type="button" class="primary" data-tournament-start>${t('tournament.start')}</button>
+             ${tour ? `<button type="button" data-tournament-reset>${t('tournament.reset')}</button>` : ''}`
+      }
+    </div>
+  </section>`;
+}
+
+export function renderSetup(
+  app: HTMLElement,
+  tipsOn: boolean,
+  onStart: (choice: SetupChoice) => void,
+  resume?: ResumeOffer,
+  slots?: SlotsOffer,
+  online?: OnlineOffer,
+  extraModes?: ExtraModesOffer,
+): void {
   closePicker();
   const money = board.currency.symbol;
   // Ordine della pagina: 1) la partita da preparare (con il riepilogo e il pulsante sempre a portata),
@@ -255,10 +344,28 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
   app.innerHTML = `
     ${backgroundHtml(loadSettings().background)}
     <main class="setup" style="--groups-strip:${groupsStrip()}">
-      <header class="brand">
-        <div class="brand-strip" aria-hidden="true">${board.groups.map((g, i) => `<span style="--c:${g.color};--i:${i}"></span>`).join('')}</div>
-        <h1><span class="visually-hidden">Gioco Folle!</span>${titlePlate('Gioco Folle!')}</h1>
-        <p class="tagline">${t(DESKTOP ? 'setup.taglineDesktop' : 'setup.tagline', { min: MIN_PLAYERS, max: MAX_PLAYERS })}</p>
+      <header class="brand brand-hero">
+        <div class="brand-hero-media" aria-hidden="true">
+          <img class="brand-hero-art" src="${splashHeroArt}" alt="" decoding="async" fetchpriority="high">
+          <div class="brand-hero-scrim"></div>
+        </div>
+        <span class="brand-version" title="${escapeHtml(t('footer.version', { v: buildLabel() }))}">v${escapeHtml(buildLabel())}</span>
+        <div class="brand-hero-content">
+          <div class="brand-crest" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 39H42" stroke="#E8C36B" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M11 39V22L18 16L25 22V39" stroke="#FAF6EB" stroke-width="2" stroke-linejoin="round" fill="rgba(232,195,107,0.14)"/>
+              <path d="M23 39V14L31 8L39 14V39" stroke="#E8C36B" stroke-width="2.2" stroke-linejoin="round" fill="rgba(68,181,126,0.2)"/>
+              <rect x="28" y="16" width="6" height="5" rx="1" fill="#E8C36B"/>
+              <rect x="28" y="25" width="6" height="5" rx="1" fill="#FAF6EB" opacity="0.88"/>
+              <rect x="15" y="25" width="5" height="5" rx="1" fill="#FAF6EB" opacity="0.88"/>
+              <circle cx="31" cy="5.5" r="2" fill="#E8C36B"/>
+            </svg>
+          </div>
+          <div class="brand-strip" aria-hidden="true">${board.groups.map((g, i) => `<span style="--c:${g.color};--i:${i}"></span>`).join('')}</div>
+          <h1><span class="visually-hidden">Gioco Folle!</span>${titlePlate('Gioco Folle!')}</h1>
+          <p class="tagline">${t(DESKTOP ? 'setup.taglineDesktop' : 'setup.tagline', { min: MIN_PLAYERS, max: MAX_PLAYERS })}</p>
+        </div>
       </header>
       ${resume ? `<section class="card resume" aria-labelledby="resume-title">
         <h2 id="resume-title">${t('setup.resumeTitle')}</h2>
@@ -355,6 +462,11 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
               <label class="check"><input type="checkbox" name="wheel"> 🎡 ${t('rules.wheel', { n: WHEEL_EVERY })}</label>
               <label class="check"><input type="checkbox" name="shares"> 📈 ${t('rules.shares', { n: SHARES_PER_GROUP, pct: Math.round(SHARE_CUT * 100) })}</label>
               <label class="check"><input type="checkbox" name="landmarks"> 🏛️ ${t('rules.landmarks')}</label>
+              <label class="check"><input type="checkbox" name="buildCards"> 🚧 ${t('rules.buildCards')}</label>
+              <label class="check"><input type="checkbox" name="fastAuctions"> ⚡ ${t('rules.fastAuctions')}</label>
+              <label class="check"><input type="checkbox" name="loans"> 🏦 ${t('rules.loans')}</label>
+              <label class="check"><input type="checkbox" name="secretAuctions"> 🔒 ${t('rules.secretAuctions')}</label>
+              <label class="check"><input type="checkbox" name="heroes"> 🦸 ${t('rules.heroes')}</label>
               <label class="check"><input type="checkbox" name="teams"> ${t('rules.teams')}</label>
               <p class="hint">${t('rules.teamsHint')}</p>
               </div>
@@ -379,6 +491,8 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
         <div class="modes-grid">
           ${online ? onlineHtml() : ''}
           <div id="daily-slot">${renderDaily()}</div>
+          ${extraModes ? renderScenariosCard() : ''}
+          ${extraModes ? `<div id="tournament-slot">${renderTournamentCard()}</div>` : ''}
           ${slots ? `<section class="card saved-games" aria-labelledby="slots-title">${slotsHtml(slots.list)}</section>` : ''}
         </div>
       </section>
@@ -480,6 +594,53 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
     }),
   );
   const form = document.querySelector<HTMLFormElement>('#setup-form')!;
+  if (extraModes) {
+    document.querySelector('.scenarios-card')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-scenario]');
+      if (!btn?.dataset.scenario) return;
+      const name = form.querySelector<HTMLInputElement>('input[name=p0]')?.value.trim() || t('setup.playerN', { n: 1 });
+      closePicker();
+      extraModes.onScenario(btn.dataset.scenario, name);
+    });
+    const tourSlot = document.querySelector<HTMLElement>('#tournament-slot');
+    tourSlot?.addEventListener('click', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('[data-tournament-resume]')) {
+        closePicker();
+        extraModes.onResumeTournament();
+        return;
+      }
+      if (el.closest('[data-tournament-reset]')) {
+        clearTournament();
+        tourSlot.innerHTML = renderTournamentCard();
+        return;
+      }
+      if (el.closest('[data-tournament-start]')) {
+        const data = new FormData(form);
+        const players = SEATS.filter((i) => i < MAX_PLAYERS)
+          .map((i) => {
+            const kind = String(data.get(`t${i}`) ?? 'human');
+            const level = BOT_LEVELS.find((l) => l.id === kind)?.id;
+            return { name: String(data.get(`p${i}`) ?? '').trim(), isBot: !!level, appearance: setupLooks[i], ...(level ? { bot: { level, style: 'equilibrato' as BotStyle } } : {}) };
+          })
+          .filter((p) => p.name);
+        if (players.length < MIN_PLAYERS) {
+          showError(t('setup.minPlayers', { n: MIN_PLAYERS }));
+          return;
+        }
+        closePicker();
+        extraModes.onStartTournament(players, {
+          maxRounds: Number(data.get('rounds')) || 20,
+          loans: data.get('loans') === 'on',
+          heroes: data.get('heroes') === 'on',
+          secretAuctions: data.get('secretAuctions') === 'on',
+          fastAuctions: data.get('fastAuctions') === 'on',
+          buildCards: data.get('buildCards') === 'on',
+          seatBonus: data.get('bonus') === 'on' ? SEAT_BONUS : 0,
+        });
+      }
+    });
+  }
   const onlineBox = document.querySelector<HTMLElement>('.online-card');
   if (online && onlineBox) {
     onlineBox.querySelector('[data-online-create]')!.addEventListener('click', () => {
@@ -609,6 +770,11 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
     field<HTMLInputElement>('wheel').checked = !!r.wheel;
     field<HTMLInputElement>('shares').checked = !!r.shares;
     field<HTMLInputElement>('landmarks').checked = !!r.landmarks;
+    field<HTMLInputElement>('buildCards').checked = !!r.buildCards;
+    field<HTMLInputElement>('fastAuctions').checked = !!r.fastAuctions;
+    field<HTMLInputElement>('loans').checked = !!r.loans;
+    field<HTMLInputElement>('secretAuctions').checked = !!r.secretAuctions;
+    field<HTMLInputElement>('heroes').checked = !!r.heroes;
     showDuration();
   };
   const showDuration = () => {
@@ -641,7 +807,7 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
       chooseBoard(el.value);
       syncSummary();
     } else if (el.name === 'preset') applyPreset(el.value);
-    else if (['rounds', 'quick', 'sprint', 'goal', 'pot', 'money'].includes(el.name)) {
+    else if (['rounds', 'quick', 'sprint', 'goal', 'pot', 'money', 'buildCards', 'fastAuctions', 'loans', 'secretAuctions', 'heroes'].includes(el.name)) {
       form.querySelector<HTMLInputElement>('input[name=preset][value=custom]')!.checked = true;
       showDuration();
     } else if (el.matches('select[name^=t]')) showDuration();
@@ -714,6 +880,11 @@ export function renderSetup(app: HTMLElement, tipsOn: boolean, onStart: (choice:
         wheel: data.get('wheel') === 'on',
         shares: data.get('shares') === 'on',
         landmarks: data.get('landmarks') === 'on',
+        buildCards: data.get('buildCards') === 'on',
+        fastAuctions: data.get('fastAuctions') === 'on',
+        loans: data.get('loans') === 'on',
+        secretAuctions: data.get('secretAuctions') === 'on',
+        heroes: data.get('heroes') === 'on',
         // le squadre vogliono un numero pari di giocatori, almeno quattro
         teams: data.get('teams') === 'on' && players.length >= 4 && players.length % 2 === 0,
         quickStart: data.get('quick') === 'on',

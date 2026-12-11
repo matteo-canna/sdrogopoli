@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION, type Member, type NetMessage } from './protocol';
 import { cleanLook, cleanName, cleanRematchProposal } from './sanitize';
 import { sayText } from './chat';
 import type { Transport } from './transport';
+import { DEFAULT_BOARD } from '../data/boards';
 import { it as italian } from '../i18n/it';
 import { t, type MsgKey, type Params } from '../i18n';
 
@@ -19,6 +20,7 @@ export class GuestRoom {
   // come mi chiama l'oste (per riconoscermi nell'elenco)
   myId = '';
   computers = 0;
+  boardId: string = DEFAULT_BOARD;
   ready = false;
   lastError = '';
   // chiuso dall'oste (tavolo pieno, versione diversa, tavolo chiuso)
@@ -41,6 +43,7 @@ export class GuestRoom {
   onPresence: (() => void) | null = null;
   onSaid: ((seat: number, id: string) => void) | null = null;
   onRematch: (() => void) | null = null;
+  onBoard: ((boardId: string) => void) | null = null;
   // l'oste è tornato dopo essere uscito
   onHostBack: (() => void) | null = null;
   private hadHost = false;
@@ -94,10 +97,12 @@ export class GuestRoom {
         this.members = msg.members.map((m, i) => ({ ...m, name: cleanName(m.name, t('setup.playerN', { n: i + 1 })), look: m.look ? cleanLook(m.look, i) : null }));
         if (typeof msg.you === 'string') this.myId = msg.you;
         this.computers = msg.computers;
+        this.syncBoard(msg.boardId);
         this.onLobby?.(this.members);
         return;
       case 'welcome':
         this.seat = msg.seat;
+        this.syncBoard(msg.boardId);
         return;
       case 'presence':
         this.offline = Array.isArray(msg.offline) ? msg.offline.filter(Number.isInteger) : [];
@@ -107,6 +112,7 @@ export class GuestRoom {
         return;
       case 'state': {
         if (msg.n <= this.moves) return;
+        this.syncBoard(msg.boardId);
         const prev = this.state;
         msg.state.players.forEach((p, i) => {
           p.name = cleanName(p.name, t('setup.playerN', { n: i + 1 }));
@@ -138,6 +144,12 @@ export class GuestRoom {
         this.onError?.(this.closed);
         return;
     }
+  }
+
+  private syncBoard(boardId: string | undefined): void {
+    if (typeof boardId !== 'string' || !boardId || boardId === this.boardId) return;
+    this.boardId = boardId;
+    this.onBoard?.(boardId);
   }
 
   setReady(ready: boolean): void {

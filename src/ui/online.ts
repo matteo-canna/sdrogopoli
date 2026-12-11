@@ -5,9 +5,10 @@ import type { Member } from '../net/protocol';
 import type { Transport } from '../net/transport';
 import { BroadcastTransport } from '../net/broadcast';
 import { MAX_SEATS } from '../net/host';
+import { BOARDS, DEFAULT_BOARD } from '../data';
 import { CHARACTERS, characterDef } from './characters';
 import { escapeHtml } from './view';
-import { t, tn } from '../i18n';
+import { boardTitle, t, tn } from '../i18n';
 
 // lettere e numeri che non si confondono a voce o scritti a mano (niente 0/O, 1/I/L)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -68,6 +69,7 @@ export interface LobbyView {
   look: Appearance;
   members: Member[];
   computers: number;
+  boardId?: string;
   // l'ospite ha trovato l'oste
   connected: boolean;
   ready: boolean;
@@ -78,6 +80,7 @@ export interface LobbyView {
 export interface LobbyHandlers {
   onProfile: (name: string, look: Appearance) => void;
   onComputers: (n: number) => void;
+  onBoard?: (boardId: string) => void;
   onReady: (ready: boolean) => void;
   onStart: (maxRounds: number | null, limitSeconds: number | null) => void;
   onLeave: () => void;
@@ -135,6 +138,10 @@ export function renderLobby(app: HTMLElement, view: LobbyView, h: LobbyHandlers)
     h.onProfile(name, look);
   });
   const main = app.querySelector<HTMLElement>('.lobby')!;
+  main.addEventListener('change', (e) => {
+    const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-lobby-board]');
+    if (sel) h.onBoard?.(sel.value);
+  });
   main.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!b) return;
@@ -187,10 +194,14 @@ export function updateLobby(app: HTMLElement, view: LobbyView): void {
   // le scelte fatte restano anche quando l'elenco si aggiorna
   const rounds = controls.querySelector<HTMLSelectElement>('[data-lobby-rounds]')?.value ?? '20';
   const limit = controls.querySelector<HTMLSelectElement>('[data-lobby-limit]')?.value ?? '60';
+  const selectedBoard = view.boardId ?? DEFAULT_BOARD;
   if (view.role === 'host') {
     const waiting = view.members.filter((m) => !m.host && !m.ready).length;
     const maxComputers = MAX_SEATS - view.members.length;
     controls.innerHTML = `
+      <label class="lobby-rounds">${t('online.board')}
+        <select data-lobby-board>${BOARDS.map((b) => `<option value="${b.id}" ${b.id === selectedBoard ? 'selected' : ''}>${escapeHtml(boardTitle(b.id, b.data))}</option>`).join('')}</select>
+      </label>
       <div class="lobby-computers">
         <span>${t('lobby.computers')}</span>
         <button type="button" data-computers="${view.computers - 1}" ${view.computers <= 0 ? 'disabled' : ''} aria-label="${t('lobby.lessComputer')}">−</button>
@@ -208,7 +219,8 @@ export function updateLobby(app: HTMLElement, view: LobbyView): void {
       <p class="hint">${seats < 2 ? t('lobby.needOne') : waiting ? tn('lobby.waitReady', waiting) : t('lobby.seats', { n: seats, max: MAX_SEATS })}</p>`;
   } else {
     controls.innerHTML = view.connected
-      ? `<button type="button" class="${view.ready ? '' : 'primary'}" data-ready aria-pressed="${view.ready}">${view.ready ? `✅ ${t('lobby.readyUndo')}` : t('lobby.imReady')}</button>
+      ? `<p class="hint">${t('online.board')}: <strong>${escapeHtml(boardTitle(selectedBoard))}</strong></p>
+         <button type="button" class="${view.ready ? '' : 'primary'}" data-ready aria-pressed="${view.ready}">${view.ready ? `✅ ${t('lobby.readyUndo')}` : t('lobby.imReady')}</button>
          <p class="hint">${view.ready ? t('lobby.waitHost') : t('lobby.readyHint')}</p>`
       : '';
   }
