@@ -932,6 +932,10 @@ export const en: Record<MsgKey, string> = {
   'boardText.isola': '32 spaces, 6 neighbourhoods, 4 ferries and 2 utilities: sea breeze and tight auctions.',
   'rules.fastAuctions': 'Fast auctions: minimum raise doubles every 3 bids',
   'rules.wealthTax': 'Wealth tax: every 5 rounds the richest player pays 5%',
+  'rules.mortgageChoice': 'Mortgage choice: whoever receives a mortgaged space chooses whether to pay it off now',
+  'mortgageChoice.prompt': '{name}, you received {space} mortgaged.',
+  'btn.redeemNow': 'Pay it off now ({amount})',
+  'btn.keepMortgaged': 'Keep it mortgaged ({amount} interest)',
   'rules.loans': 'Bank loans: borrow 200 or 400 (cap 600, 15% interest)',
   'rules.secretAuctions': 'Secret auctions: sealed bids with a device privacy screen',
   'rules.heroes': 'Hero mode: each character gets a unique passive ability',
@@ -1032,4 +1036,8 @@ export const en: Record<MsgKey, string> = {
   'profile.historyRow': '{date} · {board} · {result} · {rounds} rounds · {worth}',
   // ---- wealth tax ----
   'log.wealthTax': '{name} pays {amount} in wealth tax.',
+  // ---- mortgage redemption choice ----
+  'log.redeemsReceived': '{name} pays off the mortgage on {space} right away ({amount}).',
+  'log.keepsMortgaged': '{name} keeps {space} mortgaged and pays {amount} interest.',
+  'err.noMortgageChoice': 'There is no mortgaged space to choose on.',
 };

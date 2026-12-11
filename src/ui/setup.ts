@@ -467,6 +467,7 @@ export function renderSetup(
               <label class="check"><input type="checkbox" name="fastAuctions"> ⚡ ${t('rules.fastAuctions')}</label>
               <label class="check"><input type="checkbox" name="loans"> 🏦 ${t('rules.loans')}</label>
               <label class="check"><input type="checkbox" name="wealthTax"> 💸 ${t('rules.wealthTax')}</label>
+              <label class="check"><input type="checkbox" name="mortgageChoice"> 📜 ${t('rules.mortgageChoice')}</label>
               <label class="check"><input type="checkbox" name="secretAuctions"> 🔒 ${t('rules.secretAuctions')}</label>
               <label class="check"><input type="checkbox" name="heroes"> 🦸 ${t('rules.heroes')}</label>
               <label class="check"><input type="checkbox" name="teams"> ${t('rules.teams')}</label>
@@ -634,6 +635,7 @@ export function renderSetup(
           maxRounds: Number(data.get('rounds')) || 20,
           loans: data.get('loans') === 'on',
           wealthTax: data.get('wealthTax') === 'on',
+          mortgageChoice: data.get('mortgageChoice') === 'on',
           heroes: data.get('heroes') === 'on',
           secretAuctions: data.get('secretAuctions') === 'on',
           fastAuctions: data.get('fastAuctions') === 'on',
@@ -776,6 +778,7 @@ export function renderSetup(
     field<HTMLInputElement>('fastAuctions').checked = !!r.fastAuctions;
     field<HTMLInputElement>('loans').checked = !!r.loans;
     field<HTMLInputElement>('wealthTax').checked = !!r.wealthTax;
+    field<HTMLInputElement>('mortgageChoice').checked = !!r.mortgageChoice;
     field<HTMLInputElement>('secretAuctions').checked = !!r.secretAuctions;
     field<HTMLInputElement>('heroes').checked = !!r.heroes;
     showDuration();
@@ -810,7 +813,7 @@ export function renderSetup(
       chooseBoard(el.value);
       syncSummary();
     } else if (el.name === 'preset') applyPreset(el.value);
-    else if (['rounds', 'quick', 'sprint', 'goal', 'pot', 'money', 'buildCards', 'fastAuctions', 'loans', 'wealthTax', 'secretAuctions', 'heroes'].includes(el.name)) {
+    else if (['rounds', 'quick', 'sprint', 'goal', 'pot', 'money', 'buildCards', 'fastAuctions', 'loans', 'wealthTax', 'mortgageChoice', 'secretAuctions', 'heroes'].includes(el.name)) {
       form.querySelector<HTMLInputElement>('input[name=preset][value=custom]')!.checked = true;
       showDuration();
     } else if (el.matches('select[name^=t]')) showDuration();
@@ -887,6 +890,7 @@ export function renderSetup(
         fastAuctions: data.get('fastAuctions') === 'on',
         loans: data.get('loans') === 'on',
         wealthTax: data.get('wealthTax') === 'on',
+        mortgageChoice: data.get('mortgageChoice') === 'on',
         secretAuctions: data.get('secretAuctions') === 'on',
         heroes: data.get('heroes') === 'on',
         // le squadre vogliono un numero pari di giocatori, almeno quattro
