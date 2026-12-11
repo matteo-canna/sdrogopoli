@@ -100,6 +100,9 @@ export interface GameRules {
   secretAuctions?: boolean;
   // modalità Eroi: abilità passive uniche per ogni personaggio (regola facoltativa)
   heroes?: boolean;
+  // tassa sul patrimonio: ogni WEALTH_TAX_EVERY giri chi ha il patrimonio più alto paga
+  // WEALTH_TAX_RATE del proprio patrimonio (regola facoltativa)
+  wealthTax?: boolean;
 }
 
 // ---------- prestiti bancari (regola facoltativa) ----------
@@ -107,6 +110,9 @@ export const LOAN_AMOUNTS = [200, 400] as const;
 export const LOAN_MAX = 600;
 export const LOAN_INTEREST = 0.15;
 export const LOAN_INSTALLMENT = 100;
+
+export const WEALTH_TAX_EVERY = 5;
+export const WEALTH_TAX_RATE = 0.05;
 
 // ---------- quote di quartiere ed edifici speciali (regole facoltative) ----------
 
