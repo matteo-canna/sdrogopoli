@@ -247,10 +247,10 @@ describe('nuove funzionalità e miglioramenti', () => {
     const ctx = seedCtx();
     const s = createGame(
       [
-        { name: 'Furba', appearance: { character: 'rogue', color: '#e63946', hat: true, cape: false, item: '' } },
-        { name: 'Muratore', appearance: { character: 'barbarian', color: '#2a9d8f', hat: false, cape: false, item: '' } },
-        { name: 'Scudo', appearance: { character: 'knight', color: '#457b9d', hat: true, cape: true, item: '' } },
-        { name: 'Contabile', appearance: { character: 'robot', color: '#e9c46a', hat: false, cape: false, item: '' } },
+        { name: 'Furba', appearance: { character: 'ladro', color: '#e63946', hat: true, cape: false, item: '' } },
+        { name: 'Muratore', appearance: { character: 'muratore', color: '#2a9d8f', hat: false, cape: false, item: '' } },
+        { name: 'Scudo', appearance: { character: 'poliziotto', color: '#457b9d', hat: true, cape: true, item: '' } },
+        { name: 'Contabile', appearance: { character: 'banchiere', color: '#e9c46a', hat: false, cape: false, item: '' } },
       ],
       ctx,
       { heroes: true, loans: true, seatBonus: 0 },

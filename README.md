@@ -22,7 +22,7 @@ App per Mac da installare (senza gioco online): vedi [`docs/app-mac.md`](docs/ap
 Stato e decisioni: vedi [`STATO.md`](STATO.md). Compiti pronti da far fare a un'altra IA, con la guida per integrarli: [`docs/compiti-ia.md`](docs/compiti-ia.md).
 
 ## Crediti
-- Personaggi 3D: [KayKit Adventurers](https://kaylousberg.com) di Kay Lousberg, licenza CC0 (vedi `public/characters/LICENSE-KayKit.txt`).
+- Pedine: 20 personaggi illustrati originali di Gioco Folle! (`public/pedine/`).
 
 ## Licenza
-Il codice e i contenuti originali di Gioco Folle! sono distribuiti con licenza MIT (vedi [`LICENSE`](LICENSE)). I personaggi KayKit restano sotto la loro licenza CC0, three.js e Trystero sotto la loro licenza MIT.
+Il codice e i contenuti originali di Gioco Folle! sono distribuiti con licenza MIT (vedi [`LICENSE`](LICENSE)). three.js e Trystero restano sotto la loro licenza MIT.
