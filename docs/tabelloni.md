@@ -21,10 +21,19 @@ per casella (lo controlla `tests/tabelloni-illustrati.test.ts`): cambiano nomi, 
   e (sul Passo Alpino) le pedine dipinte, coperte con alberi presi dallo stesso disegno. Le
   scritte storpiate delle immagini (caselle, prezzi) non si usano: caselle e nomi stanno nel JSON.
 - 2D: il disegno è lo sfondo del centro del tabellone (`.center.has-art`).
-- 3D: il disegno è il suolo del centro; sopra spuntano pochi pezzi 3D messi sopra quelli dipinti
-  (`buildIllustrated` in `src/ui/three/city.ts`): mulini con le pale che girano, faro con il fascio
-  di luce e barche intorno all'isola; funivia con due cabine, trenino a cremagliera e fumo dagli
-  chalet sul Passo Alpino; battello a vapore, barche a vela e fontana sul Lago.
+- 3D: il centro è un plastico in rilievo (`src/ui/three/diorama.ts`). Il rilievo si calcola una
+  volta dal disegno con `python3 scripts/diorami.py` (serve opencv; `--debug` salva un controllo in
+  `/tmp`) e sta in `src/ui/three/diorami/<id>.json`: quote del suolo (griglia 192×192), dove c'è
+  acqua, e posizione e colori delle case e degli alberi dipinti. Sopra il suolo in rilievo, con il
+  disegno come pelle, ci sono: le pareti di terra e roccia del plastico, l'acqua vera con le onde
+  (lago e mare piatti, il torrente che scende sul pendio), case con tetti a coppi tinti come quelli
+  dipinti, alberi, i mazzi di carte veri al posto di quelli dipinti (la faccia sopra è il disegno
+  stesso) e i monumenti di ogni tabellone (`buildIllustrated` in `src/ui/three/city.ts`): campanile,
+  castello, Grand Hotel, torre con la cupola, ponti, barche a remi e fontana sul Lago; mulini, fari,
+  fortini con le mura e lo striscione "ISOLA DEI VENTI" che sventola sull'Isola; chalet, ponti,
+  mucche, galleria, funivia e trenino che segue il pendio sul Passo Alpino. Le barche girano su
+  percorsi chiusi nell'acqua. Se si cambia un disegno, si rilancia lo script e si controllano le
+  posizioni in pixel dei monumenti (sono scritte in `city.ts`).
 
 I tabelloni di prima (Città sul Lago `citta`, Valle Stretta `valle`, Isola delle Dune `isola`)
 non si scelgono più ma restano in `LEGACY_BOARDS`: servono per riprendere partite salvate,

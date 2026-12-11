@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { board, currentBoard } from '../../data';
 import { centerTexture, spaceTexture } from './boardTextures';
+import { dioramaData } from './diorama';
 import { boardSide, spaceCenter, textRotation, TILE } from './layout';
 import { brushedBumpTex, woodTex } from './materials';
 
@@ -88,7 +89,8 @@ export function buildBoard(scene: THREE.Scene, renderer: THREE.WebGLRenderer): {
   center.rotation.x = -Math.PI / 2;
   center.position.y = -0.036;
   center.receiveShadow = true;
-  scene.add(center);
+  // i tabelloni illustrati hanno il loro plastico in rilievo (diorama.ts): il piano piatto non serve
+  if (!dioramaData(currentBoard())) scene.add(center);
 
   // Caselle: blocchetti in cartoncino avorio con bordo caldo e stampa HD
   const geo = new THREE.BoxGeometry(TILE, 0.088, TILE);
