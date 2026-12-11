@@ -341,24 +341,28 @@
 /* ---------- modali panoramica live e scorciatoie tastiera ---------- */
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(8, 14, 11, 0.62);
 }
 .info-modal {
-  position: relative; width: min(94vw, 680px); max-height: 85vh; overflow: auto;
-  padding: 18px 20px; border-radius: var(--radius-l); background: var(--panel); color: var(--ink);
-  box-shadow: var(--shadow); text-align: left;
+  position: relative; width: min(94vw, 700px); max-height: 85vh; overflow: auto;
+  padding: 20px 22px; border-radius: var(--radius-l); background: var(--panel); color: var(--ink);
+  border: 1.5px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); text-align: left;
 }
-.shortcuts-modal { width: min(94vw, 420px); }
-.info-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-.info-modal-head h3 { margin: 0; }
+.shortcuts-modal { width: min(94vw, 430px); }
+.info-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.info-modal-head h3 { margin: 0; font-family: var(--font-title); font-size: 1.25rem; color: var(--accent); }
 .overview-wrap { overflow-x: auto; }
-.overview-table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-.overview-table th, .overview-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-.overview-table tr.out { opacity: 0.55; }
+.overview-table { width: 100%; border-collapse: collapse; font-size: 0.92em; font-variant-numeric: tabular-nums; }
+.overview-table th { font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.overview-table th, .overview-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); text-align: left; white-space: nowrap; }
+.overview-table td:nth-child(n+2) { font-family: var(--font-mono); font-size: 0.92em; }
+.overview-table tr.out { opacity: 0.52; }
 .shortcuts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.shortcuts-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 8px; border-radius: var(--radius-s); background: var(--space); }
+.shortcuts-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--radius-s); background: var(--space); border: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .shortcuts-list kbd {
-  padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; font-weight: 700;
+  padding: 4px 9px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--panel);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 25%, transparent);
+  font-family: var(--font-mono); font-size: 0.85em; font-weight: 700;
 }
 

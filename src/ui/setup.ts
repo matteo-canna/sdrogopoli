@@ -19,6 +19,15 @@ import { loadSettings, openSettings } from './settings';
 import { backgroundHtml } from './setupBackground';
 import { audio } from './audio';
 import { clearTournament, loadTournament, tournamentStandings } from './tournament';
+import boardCittaArt from '../assets/images/board_citta_art_1797003041511.jpg';
+import boardValleArt from '../assets/images/board_valle_art_1797003041787.jpg';
+import boardIsolaArt from '../assets/images/board_isola_art_1797003042571.jpg';
+
+const BOARD_ART: Record<string, string> = {
+  citta: boardCittaArt,
+  valle: boardValleArt,
+  isola: boardIsolaArt,
+};
 
 // posti nella schermata iniziale: i primi 4 si vedono subito, gli altri con "Aggiungi giocatore"
 // (oltre l'8° solo nella modalità demo)
@@ -40,16 +49,34 @@ export interface SetupChoice {
 import { avatarHtml, closePicker, destroyPreview, initPicker, openPicker, pickerDialogHtml, setupLooks } from './lookPicker';
 export { setupLooks, destroyPreview };
 
-// I tabelloni da scegliere: quelli del gioco e quelli fatti con l'editor in questo browser.
+// I tabelloni da scegliere: quelli del gioco (con illustrazione) e quelli fatti con l'editor in questo browser.
 function boardListHtml(checked = currentBoard()): string {
-  const builtin = BOARDS.map((b) => ({ id: b.id, title: t(`board.${b.id}` as MsgKey), text: t(`boardText.${b.id}` as MsgKey) }));
+  const builtin = BOARDS.map((b) => ({
+    id: b.id,
+    title: t(`board.${b.id}` as MsgKey),
+    text: t(`boardText.${b.id}` as MsgKey),
+    art: BOARD_ART[b.id] ?? '',
+  }));
   const mine = savedBoards().map((b) => ({
     id: b.id,
     title: escapeHtml(boardTitle(b.id, b.data)),
     text: t('boardText.custom', { spaces: b.data.spaces.length, groups: b.data.groups.length }),
+    art: '',
   }));
   return [...builtin, ...mine]
-    .map((b) => `<label class="preset"><input type="radio" name="board" value="${b.id}" ${b.id === checked ? 'checked' : ''}><span><strong>${b.title}</strong><small>${b.text}</small></span></label>`)
+    .map(
+      (b) => `<label class="preset board-card">
+        <input type="radio" name="board" value="${b.id}" ${b.id === checked ? 'checked' : ''}>
+        <span class="board-card-inner">
+          <span class="board-art ${b.art ? '' : 'board-art-custom'}" aria-hidden="true">${
+            b.art
+              ? `<img src="${b.art}" alt="" loading="lazy" decoding="async">`
+              : '<span class="board-art-glyph">🗺️</span>'
+          }<span class="board-art-check">✓</span></span>
+          <span class="board-copy"><strong>${b.title}</strong><small>${b.text}</small></span>
+        </span>
+      </label>`,
+    )
     .join('');
 }
 
