@@ -13,9 +13,13 @@ test('le 20 pedine illustrate si scelgono e compaiono sul tabellone 2D', async (
   const editor = page.locator('.look-editor');
   await editor.waitFor();
   await expect(editor.locator('.look-tile')).toHaveCount(20);
-  // ogni tessera ha la sua figurina caricata davvero
-  const rotte = await editor.locator('.look-tile img').evaluateAll((imgs) => (imgs as HTMLImageElement[]).filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src));
-  expect(rotte).toEqual([]);
+  // ogni tessera ha la sua figurina caricata davvero (sul server lento di GitHub ci vuole qualche secondo)
+  await expect
+    .poll(
+      () => editor.locator('.look-tile img').evaluateAll((imgs) => (imgs as HTMLImageElement[]).filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src)),
+      { timeout: 20000 },
+    )
+    .toEqual([]);
   await editor.locator('[data-character=mago]').click();
   await expect(editor.locator('[data-character=mago]')).toHaveAttribute('aria-checked', 'true');
   await expect(editor.locator('#look-preview img')).toHaveAttribute('src', /pedine\/mago\.webp$/);
