@@ -167,51 +167,58 @@ export function spaceTexture(space: Space, renderer: THREE.WebGLRenderer): THREE
   const ctx = c.getContext('2d');
   if (ctx) {
     const grad = ctx.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#f8f5ec');
-    grad.addColorStop(1, '#ece5d6');
+    grad.addColorStop(0, '#fcf8ee');
+    grad.addColorStop(0.55, '#f6efe0');
+    grad.addColorStop(1, '#eae0cb');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    ctx.fillStyle = 'rgba(110, 100, 82, 0.045)';
-    for (let i = 0; i < 600; i++) {
+    // Grana lino/cartoncino di pregio
+    ctx.fillStyle = 'rgba(110, 96, 72, 0.04)';
+    for (let i = 0; i < 650; i++) {
       const px = (i * 137) % size;
       const py = (i * 97 + Math.floor(i / 5) * 23) % size;
-      ctx.fillRect(px, py, 3, 3);
+      ctx.fillRect(px, py, 3, 2);
     }
 
-    ctx.strokeStyle = '#8b8373';
+    // Doppia cornice editoriale con filetto oro antico
+    ctx.strokeStyle = '#6e6454';
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, size - 8, size - 8);
-    ctx.strokeStyle = 'rgba(139, 131, 115, 0.35)';
+    ctx.strokeStyle = 'rgba(186, 146, 68, 0.55)';
     ctx.lineWidth = 3;
     ctx.strokeRect(16, 16, size - 32, size - 32);
 
-    let top = 46;
+    let top = 48;
     if (space.type === 'property') {
       const color = board.groups.find((g) => g.id === space.group)?.color ?? '#999999';
       ctx.fillStyle = color;
-      ctx.fillRect(10, 10, size - 20, 116);
-      const sheen = ctx.createLinearGradient(0, 10, 0, 126);
-      sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
-      sheen.addColorStop(1, 'rgba(0,0,0,0.12)');
+      ctx.fillRect(10, 10, size - 20, 118);
+      const sheen = ctx.createLinearGradient(0, 10, 0, 128);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.28)');
+      sheen.addColorStop(0.5, 'rgba(255,255,255,0.03)');
+      sheen.addColorStop(1, 'rgba(0,0,0,0.18)');
       ctx.fillStyle = sheen;
-      ctx.fillRect(10, 10, size - 20, 116);
-      ctx.fillStyle = '#2d2a24';
-      ctx.fillRect(10, 126, size - 20, 6);
-      top = 158;
+      ctx.fillRect(10, 10, size - 20, 118);
+      // Filetto oro sotto la fascia colore
+      ctx.fillStyle = '#d4a74a';
+      ctx.fillRect(10, 126, size - 20, 5);
+      ctx.fillStyle = '#25211b';
+      ctx.fillRect(10, 131, size - 20, 4);
+      top = 160;
     } else {
-      drawVectorIcon(ctx, space.type, size / 2, 124, 68, space.type === 'card' ? space.deck : undefined);
-      top = 222;
+      drawVectorIcon(ctx, space.type, size / 2, 124, 70, space.type === 'card' ? space.deck : undefined);
+      top = 224;
     }
 
-    ctx.fillStyle = '#1b1e1c';
-    ctx.font = '800 50px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#181e1b';
+    ctx.font = '800 48px "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const lines = wrapText(ctx, spaceName(space.id), size - 56).slice(0, 3);
     for (const line of lines) {
       ctx.fillText(line, size / 2, top);
-      top += 56;
+      top += 54;
     }
 
     let footer = '';
@@ -220,12 +227,15 @@ export function spaceTexture(space: Space, renderer: THREE.WebGLRenderer): THREE
     else if (space.type === 'start') footer = `+${board.currency.symbol} ${space.salary}`;
 
     if (footer) {
-      ctx.fillStyle = 'rgba(30, 36, 33, 0.08)';
+      ctx.fillStyle = 'rgba(28, 36, 31, 0.08)';
       ctx.beginPath();
-      ctx.roundRect(size * 0.2, size - 88, size * 0.6, 56, 14);
+      ctx.roundRect(size * 0.19, size - 88, size * 0.62, 56, 10);
       ctx.fill();
-      ctx.fillStyle = space.type === 'tax' ? '#b91c1c' : '#26302a';
-      ctx.font = '800 42px system-ui, sans-serif';
+      ctx.strokeStyle = 'rgba(186, 146, 68, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = space.type === 'tax' ? '#b52620' : '#1b2620';
+      ctx.font = '700 40px "JetBrains Mono", ui-monospace, monospace';
       ctx.textBaseline = 'middle';
       ctx.fillText(footer, size / 2, size - 59);
     }
@@ -236,31 +246,43 @@ export function spaceTexture(space: Space, renderer: THREE.WebGLRenderer): THREE
   return tex;
 }
 
-export function centerTexture(renderer?: THREE.WebGLRenderer): THREE.CanvasTexture {
-  const S = 2048;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const px = (v: number) => ((v + 4.5) / 9) * S;
-    const u = S / 9;
+const boardCanvasCache = new Map<string, HTMLCanvasElement>();
 
-    ctx.fillStyle = '#4e7c44';
+export function centerTexture(renderer?: THREE.WebGLRenderer, boardId = 'citta'): THREE.CanvasTexture {
+  const key = `center:${boardId}`;
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    const S = 1024;
+    c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const px = (v: number) => ((v + 4.5) / 9) * S;
+    const u = S / 9;
+    const isIsola = boardId === 'isola';
+    const isValle = boardId === 'valle';
+
+    // Suolo di base tematizzato per tabellone
+    ctx.fillStyle = isIsola ? '#7aa85c' : isValle ? '#3f6e42' : '#4b7b43';
     ctx.fillRect(0, 0, S, S);
-    for (let i = 0; i < 4500; i++) {
+    for (let i = 0; i < 4800; i++) {
       const gx = (i * 193) % S;
       const gy = (i * 127 + Math.floor(i / 7) * 31) % S;
       const r = 6 + (i % 18);
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(98, 145, 76, 0.22)' : i % 3 === 1 ? 'rgba(54, 96, 48, 0.22)' : 'rgba(122, 162, 86, 0.16)';
+      ctx.fillStyle = isIsola
+        ? i % 3 === 0 ? 'rgba(214, 198, 134, 0.22)' : i % 3 === 1 ? 'rgba(98, 146, 76, 0.24)' : 'rgba(138, 174, 92, 0.18)'
+        : isValle
+          ? i % 3 === 0 ? 'rgba(84, 138, 76, 0.22)' : i % 3 === 1 ? 'rgba(42, 80, 48, 0.24)' : 'rgba(116, 154, 94, 0.16)'
+          : i % 3 === 0 ? 'rgba(98, 145, 76, 0.22)' : i % 3 === 1 ? 'rgba(54, 96, 48, 0.22)' : 'rgba(122, 162, 86, 0.16)';
       ctx.beginPath();
       ctx.arc(gx, gy, r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // NW: Parco Monumentale
-    ctx.fillStyle = '#5c914e';
+    // NW: Parco Monumentale / Giardino Alpino / Oasi delle Palme
+    ctx.fillStyle = isIsola ? '#88b366' : isValle ? '#4d824d' : '#5c914e';
     ctx.beginPath(); ctx.arc(px(-2.1), px(-2.1), 1.95 * u, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#dfd4be';
+    ctx.strokeStyle = isIsola ? '#efe0bf' : '#dfd4be';
     ctx.lineWidth = 0.22 * u;
     ctx.beginPath();
     ctx.arc(px(-2.1), px(-2.1), 0.72 * u, 0, Math.PI * 2);
@@ -268,8 +290,8 @@ export function centerTexture(renderer?: THREE.WebGLRenderer): THREE.CanvasTextu
     ctx.moveTo(px(-2.1), px(-3.75)); ctx.lineTo(px(-2.1), px(-0.2));
     ctx.stroke();
 
-    // NE: Piazza in travertino del Centro Storico
-    ctx.fillStyle = '#cfc7b8';
+    // NE: Piazza del Centro Storico (calcare chiaro sull'isola, travertino in città, pietra alpina in valle)
+    ctx.fillStyle = isIsola ? '#ece4d3' : isValle ? '#c6c2b8' : '#d2cab9';
     ctx.beginPath(); ctx.roundRect(px(0.55), px(-3.65), 3.1 * u, 3.1 * u, 0.22 * u); ctx.fill();
     ctx.strokeStyle = 'rgba(90, 82, 70, 0.24)';
     ctx.lineWidth = 3;
@@ -278,8 +300,8 @@ export function centerTexture(renderer?: THREE.WebGLRenderer): THREE.CanvasTextu
       ctx.beginPath(); ctx.moveTo(px(0.55), px(-t)); ctx.lineTo(px(3.65), px(-t)); ctx.stroke();
     }
 
-    // SW: Piazza in porfido del Borgo & Mercato
-    ctx.fillStyle = '#b8ada0';
+    // SW: Piazza del Borgo & Mercato
+    ctx.fillStyle = isIsola ? '#e2caa2' : '#b8ada0';
     ctx.beginPath(); ctx.roundRect(px(-3.65), px(0.55), 3.1 * u, 3.1 * u, 0.22 * u); ctx.fill();
     ctx.strokeStyle = 'rgba(72, 64, 56, 0.24)';
     ctx.lineWidth = 3;
@@ -287,10 +309,10 @@ export function centerTexture(renderer?: THREE.WebGLRenderer): THREE.CanvasTextu
       ctx.beginPath(); ctx.arc(px(-2.1), px(2.1), r * u, 0, Math.PI * 2); ctx.stroke();
     }
 
-    // SE: Lungolago con banchina in pietra
-    ctx.fillStyle = '#d4cab6';
-    ctx.beginPath(); ctx.arc(px(2.15), px(2.15), 1.65 * u, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e7d8b5';
+    // SE: Lungolago / Baia sabbiosa dell'Isola / Laghetto alpino
+    ctx.fillStyle = isIsola ? '#efd8a2' : '#d4cab6';
+    ctx.beginPath(); ctx.arc(px(2.15), px(2.15), (isIsola ? 1.82 : 1.65) * u, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = isIsola ? '#f7e5bc' : '#e7d8b5';
     ctx.beginPath(); ctx.arc(px(2.15), px(2.15), 1.48 * u, 0, Math.PI * 2); ctx.fill();
 
     const drawRoadStroke = (color: string, widthUnits: number) => {
@@ -365,6 +387,8 @@ export function centerTexture(renderer?: THREE.WebGLRenderer): THREE.CanvasTextu
     ctx.beginPath(); ctx.arc(0, 0, 0.22 * u, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+    boardCanvasCache.set(key, c);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   if (renderer) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -374,36 +398,39 @@ export function centerTexture(renderer?: THREE.WebGLRenderer): THREE.CanvasTextu
 export function floatingSignTextures(): { map: THREE.CanvasTexture; emissive: THREE.CanvasTexture } {
   const w = 1024, h = 320;
   const draw = (emissiveOnly: boolean) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d');
+    const key = `sign:${emissiveOnly ? 'e' : 'm'}`;
+    let c = boardCanvasCache.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
     if (ctx) {
       if (emissiveOnly) {
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, w, h);
       } else {
         const bg = ctx.createLinearGradient(0, 0, w, h);
-        bg.addColorStop(0, '#131926');
-        bg.addColorStop(0.5, '#1e293b');
-        bg.addColorStop(1, '#111827');
+        bg.addColorStop(0, '#0f241b');
+        bg.addColorStop(0.5, '#193b2c');
+        bg.addColorStop(1, '#0c1c15');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.08)';
+        ctx.strokeStyle = 'rgba(232, 195, 107, 0.09)';
         ctx.lineWidth = 4;
-        for (let x = -h; x < w + h; x += 36) {
+        for (let x = -h; x < w + h; x += 34) {
           ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + h, h); ctx.stroke();
         }
       }
 
-      ctx.strokeStyle = emissiveOnly ? '#fbbf24' : '#f59e0b';
+      ctx.strokeStyle = emissiveOnly ? '#e8c36b' : '#d8ae52';
       ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.roundRect(16, 16, w - 32, h - 32, 34); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(16, 16, w - 32, h - 32, 26); ctx.stroke();
 
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.roundRect(30, 30, w - 60, h - 60, 24); ctx.stroke();
+      ctx.strokeStyle = '#56c28e';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.roundRect(30, 30, w - 60, h - 60, 18); ctx.stroke();
 
       const drawStar = (sx: number, sy: number, r: number, col: string) => {
         ctx.fillStyle = col;
@@ -417,27 +444,29 @@ export function floatingSignTextures(): { map: THREE.CanvasTexture; emissive: TH
         ctx.closePath();
         ctx.fill();
       };
-      drawStar(86, h / 2, 26, '#fde047');
-      drawStar(w - 86, h / 2, 26, '#fde047');
+      drawStar(86, h / 2, 26, '#f6d882');
+      drawStar(w - 86, h / 2, 26, '#f6d882');
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 116px ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.font = '900 112px "Fraunces", Georgia, serif';
 
       if (!emissiveOnly) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillText('Gioco FOLLE!', w / 2 + 5, h / 2 + 7);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+        ctx.fillText('Gioco Folle!', w / 2 + 5, h / 2 - 4);
       }
-      const txtGrad = ctx.createLinearGradient(0, 75, 0, h - 75);
-      txtGrad.addColorStop(0, '#fffbeb');
-      txtGrad.addColorStop(0.5, '#fde047');
-      txtGrad.addColorStop(1, '#f97316');
+      const txtGrad = ctx.createLinearGradient(0, 72, 0, h - 76);
+      txtGrad.addColorStop(0, '#fffdf5');
+      txtGrad.addColorStop(0.55, '#f4d378');
+      txtGrad.addColorStop(1, '#d49a35');
       ctx.fillStyle = txtGrad;
-      ctx.fillText('Gioco FOLLE!', w / 2, h / 2 + 2);
+      ctx.fillText('Gioco Folle!', w / 2, h / 2 - 8);
 
-      ctx.font = '800 26px system-ui, sans-serif';
-      ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('★  IL GIOCO DEI QUARTIERI  ·  EDIZIONE 3D  ★', w / 2, h - 54);
+      ctx.font = '700 24px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillStyle = '#a3e8c6';
+      ctx.fillText('★  IL GIOCO DEI QUARTIERI  ·  EDIZIONE 3D  ★', w / 2, h - 52);
+    }
+      boardCanvasCache.set(key, c);
     }
     const tex = new THREE.CanvasTexture(c);
     if (!emissiveOnly) tex.colorSpace = THREE.SRGBColorSpace;
@@ -448,10 +477,13 @@ export function floatingSignTextures(): { map: THREE.CanvasTexture; emissive: TH
 }
 
 export function cardDeckTexture(kind: 'sorte' | 'quartiere'): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 384;
-  const ctx = c.getContext('2d');
+  const key = `deck:${kind}`;
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 384;
+    const ctx = c.getContext('2d');
   if (ctx) {
     const isSorte = kind === 'sorte';
     ctx.fillStyle = isSorte ? '#c2410c' : '#0369a1';
@@ -469,6 +501,8 @@ export function cardDeckTexture(kind: 'sorte' | 'quartiere'): THREE.CanvasTextur
     ctx.font = '800 24px system-ui, sans-serif';
     ctx.fillText(isSorte ? 'COLPO DI' : 'VOCI DI', 128, 272);
     ctx.fillText(isSorte ? 'SORTE' : 'QUARTIERE', 128, 304);
+  }
+    boardCanvasCache.set(key, c);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -752,10 +786,13 @@ export function realisticFacadeTextures(
 
 // Orologio HD per la Torre Campanaria
 export function clockTowerTex(): THREE.CanvasTexture {
-  const S = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
+  const key = 'clock-tower';
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    const S = 256;
+    c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
   if (ctx) {
     const m = S / 2;
     ctx.fillStyle = '#fff9e6';
@@ -782,6 +819,8 @@ export function clockTowerTex(): THREE.CanvasTexture {
     ctx.fillStyle = '#d9a74a';
     ctx.beginPath(); ctx.arc(m, m, 9, 0, Math.PI * 2); ctx.fill();
   }
+    boardCanvasCache.set(key, c);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -789,10 +828,13 @@ export function clockTowerTex(): THREE.CanvasTexture {
 
 // Insegna luminosa "GRAND HOTEL" per la sommità degli hotel
 export function hotelSignTex(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const ctx = c.getContext('2d');
+  const key = 'hotel-sign';
+  let c = boardCanvasCache.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#141a24';
     ctx.fillRect(0, 0, 256, 64);
@@ -804,6 +846,8 @@ export function hotelSignTex(): THREE.CanvasTexture {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('GRAND HOTEL', 128, 34);
+  }
+    boardCanvasCache.set(key, c);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

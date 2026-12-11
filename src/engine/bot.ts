@@ -1,9 +1,10 @@
 // Giocatore controllato dal computer: sceglie sempre un'azione valida in base allo stato.
 // Il livello (facile, normale, difficile) e il carattere (costruttore, collezionista…) cambiano
 // alcune manopole: riserva di soldi, voglia di comprare e costruire, offerte e scambi.
-import { actingPlayer, computeRent, groupHasBuildings, interestOn, landmarkPrice, minRaise, ownsWholeGroup, sameTeam, sharePrice, sharesOf, targetSpace, unmortgageCost, HOTEL, MAX_COUNTERS, type Action } from './rules';
+import { actingPlayer, canTakeLoan, computeRent, groupHasBuildings, interestOn, landmarkPrice, minRaise, ownsWholeGroup, sameTeam, sharePrice, sharesOf, targetSpace, unmortgageCost, HOTEL, MAX_COUNTERS, MIN_BID, type Action } from './rules';
+import { heroBuildCost, heroBuyPrice, heroJailFine } from './heroes';
 import type { BotLevel, BotProfile, BotStyle, GameContext, GameState, Player, TradeSide } from './state';
-import { JAIL_FINE, SHARES_PER_GROUP, THEATRE_MIN_RENT, type LandmarkId } from './state';
+import { SHARES_PER_GROUP, THEATRE_MIN_RENT, type LandmarkId } from './state';
 import type { PropertySpace, Space } from './types';
 import { cardValue, findCard } from './cards';
 
@@ -152,8 +153,9 @@ function reserveFor(state: GameState, ctx: GameContext, k: Knobs): number {
 // Quanto vale per il computer una casella libera: completare un quartiere conta molto.
 function wantsToBuy(state: GameState, ctx: GameContext, space: Space, k: Knobs): boolean {
   if (!('price' in space)) return false;
+  const price = heroBuyPrice(state, state.current, space.price);
   const money = state.players[state.current].money;
-  if (money < space.price) return false;
+  if (money < price) return false;
   // il facile ogni tanto lascia perdere una buona occasione
   if (k.mistakes && chance(state, 1) < k.mistakes) return false;
   let reserve = reserveFor(state, ctx, k);
@@ -166,13 +168,13 @@ function wantsToBuy(state: GameState, ctx: GameContext, space: Space, k: Knobs):
     // completa il quartiere: compra anche intaccando la riserva
     if (ownedByMe === group.length - 1) return true;
     // blocca un avversario che sta per completarlo
-    if (ownedByOthers === group.length - 1) return money - space.price >= reserve / 2;
+    if (ownedByOthers === group.length - 1) return money - price >= reserve / 2;
   } else if (k.buyOnlyUseful) {
-    return money - space.price >= reserve * 2;
+    return money - price >= reserve * 2;
   } else if (k.stationBonus) {
-    return money - space.price >= reserve / (1 + k.stationBonus);
+    return money - price >= reserve / (1 + k.stationBonus);
   }
-  return money - space.price >= reserve;
+  return money - price >= reserve;
 }
 
 // Cerca di coprire un debito: prima vende case, poi ipoteca ciò che rende meno.
@@ -233,7 +235,7 @@ function tryBuild(state: GameState, ctx: GameContext, k: Knobs): Action | null {
   const money = state.players[state.current].money;
   const reserve = Math.max(k.buildReserve, k.dangerAware ? reserveFor(state, ctx, k) / 2 : 0);
   const candidates = buildable(state, ctx)
-    .filter((h) => money - h.space.housePrice >= reserve)
+    .filter((h) => money - heroBuildCost(state, state.current, h.space.housePrice) >= reserve)
     .sort((a, b) => b.space.rent[a.own.houses + 1] - a.space.rent[a.own.houses] - (a.space.rent[b.own.houses + 1] - b.space.rent[b.own.houses]));
   if (!candidates.length) return null;
   // il facile non sceglie la via migliore, e a volte non costruisce affatto
@@ -293,9 +295,10 @@ function tryMortgageToBuild(state: GameState, ctx: GameContext, k: Knobs): Actio
   if (!k.mortgageToBuild) return null;
   const money = state.players[state.current].money;
   const target = buildable(state, ctx).filter((h) => h.own.houses < 3).sort((a, b) => b.space.rent[3] - a.space.rent[3])[0];
-  if (!target || money - target.space.housePrice >= k.buildReserve) return null;
+  const buildCost = target ? heroBuildCost(state, state.current, target.space.housePrice) : 0;
+  if (!target || money - buildCost >= k.buildReserve) return null;
   const lone = mortgageCandidates(state, ctx).filter((h) => h.space.type !== 'property' || !ownsWholeGroup(state, ctx, state.current, h.space.group));
-  const pick = lone.find((h) => 'mortgage' in h.space && money + h.space.mortgage - target.space.housePrice >= k.buildReserve);
+  const pick = lone.find((h) => 'mortgage' in h.space && money + h.space.mortgage - buildCost >= k.buildReserve);
   return pick ? { type: 'mortgage', spaceId: pick.id } : null;
 }
 
@@ -305,6 +308,31 @@ function tryUnmortgage(state: GameState, ctx: GameContext, k: Knobs): Action | n
   const keep = k.mortgageToBuild ? Math.max(k.buildReserve, BUILD_RESERVE) * 4 : k.buildReserve * 2;
   const h = myHoldings(state, ctx).find((x) => x.own.mortgaged && 'mortgage' in x.space && money - unmortgageCost(x.space.mortgage) >= keep);
   return h ? { type: 'unmortgage', spaceId: h.id } : null;
+}
+
+// Prestito bancario per evitare bancarotta o la svendita di case/quartieri completi.
+function tryLoanForDebt(state: GameState): Action | null {
+  if (!state.rules?.loans) return null;
+  const me = state.players[state.current];
+  if (me.money >= 0) return null;
+  const need = -me.money;
+  if (need <= 200 && canTakeLoan(state, me.id, 200)) return { type: 'takeLoan', amount: 200 };
+  if (canTakeLoan(state, me.id, 400)) return { type: 'takeLoan', amount: 400 };
+  if (canTakeLoan(state, me.id, 200)) return { type: 'takeLoan', amount: 200 };
+  return null;
+}
+
+// Rimborsa il prestito bancario quando la cassa supera comodamente la riserva.
+function tryRepayLoan(state: GameState, ctx: GameContext, k: Knobs): Action | null {
+  const me = state.players[state.current];
+  const debt = me.loan ?? 0;
+  if (debt <= 0) return null;
+  const keep = Math.max(reserveFor(state, ctx, k) * 1.5, 250);
+  const surplus = Math.floor(me.money - keep);
+  if (surplus <= 0) return null;
+  if (surplus >= debt) return { type: 'repayLoan', amount: debt };
+  if (surplus >= 100) return { type: 'repayLoan', amount: Math.floor(surplus / 50) * 50 };
+  return null;
 }
 
 // ---------- aste e scambi ----------
@@ -391,8 +419,27 @@ function chooseAuctionAction(state: GameState, ctx: GameContext, me: number): Ac
   const price = 'price' in space ? space.price : 0;
   const worth = price * (completes ? k.auction.completes : blocks ? k.auction.blocks : k.auction.base + (space.type !== 'property' ? k.stationBonus / 2 : 0));
   const limit = Math.min(worth, money - (completes ? 20 : k.reserve / 2));
+  if (a.secret) {
+    // asta segreta: offre una quota ragionata del proprio tetto (più alta se completa o blocca)
+    const factor = completes ? 0.92 : blocks ? 0.85 : 0.72;
+    const raw = Math.floor((limit * factor) / 10) * 10;
+    const bid = Math.min(money, raw);
+    return bid >= MIN_BID ? { type: 'secretBid', amount: bid } : { type: 'secretBid', amount: 0 };
+  }
   const next = a.highestBid + minRaise(state);
   return next <= limit && a.highestBidder !== me ? { type: 'bid', amount: next } : { type: 'pass' };
+}
+
+function sharesValue(state: GameState, ctx: GameContext, playerId: number, groups: string[] | undefined): number {
+  if (!groups?.length) return 0;
+  return groups.reduce((sum, g) => {
+    const base = sharePrice(ctx, g);
+    const hasOppRent = groupOf(ctx, g).some((sp) => {
+      const own = state.ownership[sp.id];
+      return own && own.owner !== playerId && !sameTeam(state, playerId, own.owner);
+    });
+    return sum + Math.round(base * (hasOppRent ? 1.15 : 0.75));
+  }, 0);
 }
 
 function chooseTradeResponse(state: GameState, ctx: GameContext): Action {
@@ -401,10 +448,18 @@ function chooseTradeResponse(state: GameState, ctx: GameContext): Action {
   const k = knobsOf(state.players[me]);
   const interest = interestOn(state, ctx, t.give.spaces);
   if (state.players[me].money - t.get.money + t.give.money < interest) return { type: 'rejectTrade' };
-  const received = t.give.money - interest + t.give.spaces.reduce((sum, id) => sum + valueFor(state, ctx, me, id, k), 0);
+  const jailVal = 50;
+  const received =
+    t.give.money -
+    interest +
+    (t.give.jailCards ?? 0) * jailVal +
+    sharesValue(state, ctx, me, t.give.shares) +
+    t.give.spaces.reduce((sum, id) => sum + valueFor(state, ctx, me, id, k), 0);
   // cedere una casella che completa il quartiere dell'avversario costa molto di più
   const lost =
     t.get.money +
+    (t.get.jailCards ?? 0) * jailVal +
+    sharesValue(state, ctx, me, t.get.shares) +
     t.get.spaces.reduce((sum, id) => {
       const space = spaceOf(ctx, id);
       const price = 'price' in space ? space.price : 0;
@@ -414,7 +469,18 @@ function chooseTradeResponse(state: GameState, ctx: GameContext): Action {
   const margin = sameTeam(state, me, t.from) ? k.acceptMargin * 0.6 : k.acceptMargin;
   if (received >= lost * margin && received > 0) return { type: 'acceptTrade' };
   // offerta di soldi per le mie vie, non troppo lontana: chiedo quanto mi serve per accettare
-  if (k.counters && (t.counters ?? 0) < MAX_COUNTERS && !t.give.spaces.length && t.get.spaces.length && !t.get.money && received >= lost * 0.6) {
+  if (
+    k.counters &&
+    (t.counters ?? 0) < MAX_COUNTERS &&
+    !t.give.spaces.length &&
+    !(t.give.jailCards ?? 0) &&
+    !(t.give.shares?.length) &&
+    t.get.spaces.length &&
+    !t.get.money &&
+    !(t.get.jailCards ?? 0) &&
+    !(t.get.shares?.length) &&
+    received >= lost * 0.6
+  ) {
     const ask = Math.ceil((lost * k.acceptMargin + interest) / 10) * 10;
     if (ask + interestOn(state, ctx, t.get.spaces) <= Math.max(state.players[t.from].money, 0)) {
       return { type: 'counterTrade', offer: { give: { money: 0, spaces: [...t.get.spaces] }, get: { money: ask, spaces: [] } } };
@@ -462,7 +528,7 @@ export function chooseBotAction(state: GameState, ctx: GameContext): Action {
     case 'roll':
       if (me.inJail && me.jailCards.length) return { type: 'useJailCard' };
       // all'inizio conviene uscire subito per comprare; più avanti meglio restare dentro
-      if (k.payJail && me.inJail && me.money >= JAIL_FINE + k.reserve * 2 && Object.keys(state.ownership).length < 20) return { type: 'payJailFine' };
+      if (k.payJail && me.inJail && me.money >= heroJailFine(state, actor) + k.reserve * 2 && Object.keys(state.ownership).length < 20) return { type: 'payJailFine' };
       return { type: 'roll' };
     case 'cardChoice': {
       const card = findCard(ctx.cards, state.pendingCard);
@@ -496,8 +562,17 @@ export function chooseBotAction(state: GameState, ctx: GameContext): Action {
       return wantsToBuy(state, ctx, space, k) ? { type: 'buy' } : { type: 'decline' };
     }
     case 'endTurn':
-      if (me.money < 0) return raiseMoney(state, ctx) ?? { type: 'bankrupt' };
+      if (me.money < 0) {
+        const sell = raiseMoney(state, ctx);
+        // se vendere obbligherebbe a smantellare case o fallire, chiede un prestito se disponibile
+        if (!sell || sell.type === 'sell') {
+          const loan = tryLoanForDebt(state);
+          if (loan) return loan;
+        }
+        return sell ?? tryLoanForDebt(state) ?? { type: 'bankrupt' };
+      }
       return (
+        tryRepayLoan(state, ctx, k) ??
         tryUnmortgage(state, ctx, k) ??
         tryProposeTrade(state, ctx, k) ??
         tryLandmark(state, ctx, k) ??

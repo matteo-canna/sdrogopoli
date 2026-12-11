@@ -1,6 +1,6 @@
 // Profilo: le statistiche di tutte le partite e i traguardi, in un file da portare su un altro dispositivo.
 // Le funzioni che contano e che leggono il file sono pure: le prove stanno in tests/profilo.test.ts.
-import { ACHIEVEMENTS, type Profile } from './achievements';
+import { ACHIEVEMENTS, MAX_HISTORY, type MatchHistoryEntry, type Profile } from './achievements';
 import { emptyProgress, type Progress } from './prefs';
 import { t } from '../i18n';
 
@@ -51,6 +51,19 @@ export function mergeProgress(mine: Progress, other: Progress): Progress {
     winsByPreset: presets,
     onlineWins: a.onlineWins + b.onlineWins,
   };
+  const combined: MatchHistoryEntry[] = [...(a.history ?? []), ...(b.history ?? [])];
+  if (combined.length) {
+    const seen = new Set<string>();
+    profile.history = combined
+      .filter((h) => {
+        const key = `${h.date}|${h.board}|${h.won}|${h.place}|${h.rounds}|${h.worth}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((x, y) => y.date.localeCompare(x.date))
+      .slice(0, MAX_HISTORY);
+  }
   return { profile, unlocked, title: mine.title || other.title };
 }
 

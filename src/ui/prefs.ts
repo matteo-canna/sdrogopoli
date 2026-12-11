@@ -3,7 +3,7 @@
 import type { SkyMode } from './three/city';
 import type { MsgKey } from '../i18n';
 import { sortLeaderboard, type LeaderEntry } from './summary';
-import { ACHIEVEMENTS, emptyProfile, unlockedTitles, type Profile } from './achievements';
+import { ACHIEVEMENTS, emptyProfile, MAX_HISTORY, unlockedTitles, type MatchHistoryEntry, type Profile } from './achievements';
 
 // Le chiavi tengono il prefisso del vecchio nome ("sdrogopoli-"): cambiarle farebbe perdere
 // partite e preferenze già salvate.
@@ -137,6 +137,21 @@ export function parseProgress(raw: string | null): Progress {
       winsByPreset: Object.fromEntries(Object.entries(p.winsByPreset ?? {}).map(([k, v]) => [String(k), num(v)])),
       onlineWins: num(p.onlineWins),
     };
+    const history: MatchHistoryEntry[] = Array.isArray(p.history)
+      ? p.history
+          .filter((h: unknown): h is Record<string, unknown> => !!h && typeof h === 'object')
+          .map((h: Record<string, unknown>) => ({
+            date: typeof h.date === 'string' ? h.date.slice(0, 10) : '',
+            board: typeof h.board === 'string' ? h.board : 'citta',
+            won: Boolean(h.won),
+            place: Math.max(1, num(h.place) || 1),
+            players: Math.max(2, num(h.players) || 2),
+            rounds: num(h.rounds),
+            worth: num(h.worth),
+          }))
+          .slice(0, MAX_HISTORY)
+      : [];
+    if (history.length) profile.history = history;
     const titles = unlockedTitles(unlocked as string[]);
     return { profile, unlocked: unlocked as string[], title: titles.includes(o.title) ? o.title : base.title };
   } catch {

@@ -1,7 +1,7 @@
 // Tabellone 3D: caselle, pedine animate, case e camera che segue la pedina in movimento.
 import * as THREE from 'three';
-import { board } from '../../data';
-import type { GameState } from '../../engine';
+import { board, currentBoard } from '../../data';
+import { sharesOf, type GameState } from '../../engine';
 import { tokenScale, tokenSlot } from '../tokenLayout';
 import { appearanceOf, playerColor, playerMarks } from '../characters';
 import { createCharacter } from './characters3d';
@@ -10,8 +10,9 @@ import { DICE_SECONDS, Dice3D } from './dice3d';
 import { CameraRig, type CameraMode } from './camera';
 export type { CameraMode } from './camera';
 import { buildBoard } from './tiles';
-import { makeMarker, makeOwnerFlag, makeToken, reactionFor, type TokenView } from './pieces';
+import { makeLandmark, makeMarker, makeOwnerFlag, makeShareBadges, makeToken, reactionFor, type TokenView } from './pieces';
 import { City, makeHotel, makeHouse, skyAt, SKY_STEPS, type SkyMode } from './city';
+import { BurstFX } from './effects';
 import { getStudioEnvMap } from './materials';
 import { motionReduced } from '../motion';
 import { spaceName, t } from '../../i18n';
@@ -64,14 +65,19 @@ export class Board3D {
   get qualityLevel(): QualityLevel {
     return this.level;
   }
-  private marker!: THREE.Mesh;
+  private marker!: THREE.Object3D;
   private currentPlayer = 0;
   private winner: number | null = null;
+  private celebratedWinner: number | null = null;
   // cielo: fase attuale (0 giorno, 1 tramonto, 2 notte, 3 alba) e fase verso cui si va
   private skyColor = new THREE.Color(0xb9dcf2);
+  private fog = new THREE.FogExp2(0xb9dcf2, 0.0085);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x6f7f6e, 1.4);
   private sun = new THREE.DirectionalLight(0xfffaf0, 2.3);
-  private city = new City();
+  private rim = new THREE.DirectionalLight(0xc8e4ff, 0.55);
+  private city = new City(currentBoard());
+  private fx = new BurstFX();
+  private popAnims: { obj: THREE.Object3D; t: number }[] = [];
   private skyPhase = -1;
   private skyTarget = 0;
   private sky: SkyMode = 'cycle';
@@ -152,6 +158,8 @@ export class Board3D {
 
   private buildScene(): void {
     this.scene.background = this.skyColor;
+    this.scene.fog = this.fog;
+    this.scene.environmentIntensity = 0.55;
 
     this.scene.add(this.hemi);
     const sun = this.sun;
@@ -165,9 +173,15 @@ export class Board3D {
     sc.near = 1;
     sc.far = 38;
     this.scene.add(sun);
+
+    // Controluce delicata (senza ombre) per staccare i profili di case e pedine
+    this.rim.position.set(-9, 7, -8);
+    this.scene.add(this.rim);
+
     // le decorazioni sono disegnate per il centro del tabellone grande: si riducono con lui
     this.city.group.scale.setScalar((boardSide() - 2) / 9);
     this.scene.add(this.city.group);
+    this.scene.add(this.fx.group);
 
     const { tiles, buildings } = buildBoard(this.scene, this.renderer);
     this.tiles = tiles;
@@ -251,11 +265,20 @@ export class Board3D {
     if (!this.tokens.some((t) => t.queue.length)) this.focusPlayer = state.current;
     this.currentPlayer = state.phase === 'gameOver' && state.winner !== null ? state.winner : state.current;
     this.winner = state.phase === 'gameOver' ? state.winner : null;
+    const instant = !Number.isFinite(this.speed);
+    if (this.winner !== null && this.winner !== this.celebratedWinner && !this.reduceMotion && !instant) {
+      this.celebratedWinner = this.winner;
+      const winPos = this.tokens[this.winner]?.mesh.position.clone() ?? new THREE.Vector3(0, 0.5, 0);
+      winPos.y += 0.65;
+      this.fx.burstVictory(winPos);
+    } else if (this.winner === null) {
+      this.celebratedWinner = null;
+    }
     this.round = state.round ?? 1;
     // alla prima partita mostrata il cielo parte già dall'ora giusta
     if (this.skyPhase < 0) this.skyPhase = this.skyMode === 'cycle' ? (this.round - 1) % SKY_STEPS : this.skyMode === 'day' ? 0 : 2;
 
-    this.updateBuildings(state);
+    this.updateBuildings(state, prev !== null);
     this.setSelected(selected);
   }
 
@@ -281,13 +304,14 @@ export class Board3D {
           return;
         }
         mesh.remove(fallback);
-        // riflessi da studio solo sulle pedine (oro, cromo…): su tutta la città costerebbero troppo
-        // ai dispositivi deboli, sulle pedine sono pochi pixel
-        const env = getStudioEnvMap(this.renderer);
-        character.root.traverse((o) => {
-          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined;
-          for (const mt of m ? (Array.isArray(m) ? m : [m]) : []) if (mt.isMeshStandardMaterial && !mt.envMap) mt.envMap = env;
-        });
+        // riflessi da studio sulle pedine (oro, cromo…) in qualità media/alta; su bassa si evita PMREM
+        if (this.level !== 'bassa') {
+          const env = getStudioEnvMap(this.renderer);
+          character.root.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined;
+            for (const mt of m ? (Array.isArray(m) ? m : [m]) : []) if (mt.isMeshStandardMaterial && !mt.envMap) mt.envMap = env;
+          });
+        }
         mesh.add(character.root);
         view.character = character;
       })
@@ -320,37 +344,94 @@ export class Board3D {
     }
   }
 
-  private updateBuildings(state: GameState): void {
+  private updateBuildings(state: GameState, animateNew = false): void {
     for (const m of this.ownerMarkers) this.scene.remove(m);
     this.ownerMarkers = [];
+    const seenGroups = new Set<string>();
     board.spaces.forEach((space, i) => {
       const group = this.buildings[i];
       const own = state.ownership[space.id];
-      const key = own ? `${own.owner}-${own.houses}-${own.mortgaged}` : '';
+      const isFirstOfGroup = space.type === 'property' && !seenGroups.has(space.group);
+      if (isFirstOfGroup && space.type === 'property') seenGroups.add(space.group);
+      const lm = isFirstOfGroup && space.type === 'property' ? state.landmarks?.[space.group] : undefined;
+      const holders = isFirstOfGroup && space.type === 'property' ? sharesOf(state, space.group) : [];
+      const key = `${own ? `${own.owner}-${own.houses}-${own.mortgaged}` : ''}|${lm ? `${lm.id}-${lm.owner}` : ''}|${holders.join(',')}`;
       if (group.userData.key === key) return;
+      const prevHouses = (group.userData.houses as number | undefined) ?? 0;
+      const prevLm = (group.userData.lm as string | undefined) ?? '';
+      const currHouses = own?.houses ?? 0;
+      const currLm = lm?.id ?? '';
+      const builtStructure = animateNew && !this.reduceMotion && Number.isFinite(this.speed) && (currHouses > prevHouses || (!!currLm && currLm !== prevLm));
       group.userData.key = key;
+      group.userData.houses = currHouses;
+      group.userData.lm = currLm;
       group.clear();
-      if (!own) return;
-      // bandierina del proprietario: il suo colore e la sua sigla, così si riconosce anche senza i colori
-      const flag = makeOwnerFlag(playerColor(state.players[own.owner]), playerMarks(state.players)[own.owner], own.mortgaged);
-      // nell'angolo esterno della casella, lontano dalle case
-      flag.position.set(0.3, 0, 0.64);
-      this.placeOnBand(flag, i);
-      group.add(flag);
-      if (own.houses === 5) {
-        const hotel = makeHotel(playerColor(state.players[own.owner]));
-        this.placeOnBand(hotel, i);
-        group.add(hotel);
-      } else {
-        for (let h = 0; h < own.houses; h++) {
-          // case di forme diverse, con un dettaglio del colore del proprietario
-          const house = makeHouse(i + h, playerColor(state.players[own.owner]));
-          house.position.set(-0.33 + h * 0.22, 0, 0);
-          this.placeOnBand(house, i);
-          group.add(house);
+      let burstAnchor: THREE.Vector3 | null = null;
+      let burstColor: string | undefined;
+      if (own) {
+        const ownerColor = playerColor(state.players[own.owner]);
+        // bandierina del proprietario: il suo colore e la sua sigla, così si riconosce anche senza i colori
+        const flag = makeOwnerFlag(ownerColor, playerMarks(state.players)[own.owner], own.mortgaged);
+        // nell'angolo esterno della casella, lontano dalle case
+        flag.position.set(0.3, 0, 0.64);
+        this.placeOnBand(flag, i);
+        group.add(flag);
+        if (own.houses === 5) {
+          const hotel = makeHotel(ownerColor);
+          this.placeOnBand(hotel, i);
+          group.add(hotel);
+          if (builtStructure && currHouses > prevHouses) {
+            this.startPop(hotel);
+            burstAnchor = group.position.clone().add(hotel.position);
+            burstColor = ownerColor;
+          }
+        } else {
+          for (let h = 0; h < own.houses; h++) {
+            // case di forme diverse, con un dettaglio del colore del proprietario
+            const house = makeHouse(i + h, ownerColor);
+            house.position.set(-0.33 + h * 0.22, 0, 0);
+            this.placeOnBand(house, i);
+            group.add(house);
+            if (builtStructure && h >= prevHouses) {
+              this.startPop(house);
+              burstAnchor = group.position.clone().add(house.position);
+              burstColor = ownerColor;
+            }
+          }
         }
       }
+      if (lm) {
+        const owner = state.players[lm.owner];
+        if (owner) {
+          const ownerColor = playerColor(owner);
+          const monument = makeLandmark(lm.id, ownerColor);
+          monument.position.set(-0.24, 0, 0.34);
+          this.placeOnBand(monument, i);
+          group.add(monument);
+          if (builtStructure && currLm !== prevLm) {
+            this.startPop(monument);
+            burstAnchor = group.position.clone().add(monument.position);
+            burstColor = ownerColor;
+          }
+        }
+      }
+      if (holders.length > 0) {
+        const badgeColors = holders.map((h) => playerColor(state.players[h] ?? state.players[0]));
+        const badges = makeShareBadges(badgeColors);
+        badges.position.set(-0.2, 0, 0.64);
+        this.placeOnBand(badges, i);
+        group.add(badges);
+      }
+      if (burstAnchor) {
+        burstAnchor.y += 0.28;
+        this.fx.burstBuild(burstAnchor, burstColor);
+      }
     });
+  }
+
+  private startPop(obj: THREE.Object3D): void {
+    obj.scale.setScalar(0.01);
+    this.popAnims.push({ obj, t: 0 });
   }
 
   // Sposta un edificio sulla fascia colorata (il lato della casella verso il centro del tabellone).
@@ -385,6 +466,7 @@ export class Board3D {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
+    this.scene.environment = this.level === 'alta' ? getStudioEnvMap(this.renderer) : null;
     this.city.setDetail(q);
     this.resize();
     this.onQualityChange?.(this.level, this.lowered);
@@ -407,12 +489,15 @@ export class Board3D {
     }
     const k = skyAt(this.skyPhase);
     this.skyColor.setHex(k.bg);
+    this.fog.color.setHex(k.bg);
     this.hemi.color.setHex(k.hemiSky);
     this.hemi.groundColor.setHex(k.hemiGround);
     this.hemi.intensity = k.hemi;
     this.sun.color.setHex(k.sunColor);
     this.sun.intensity = k.sun;
     this.sun.position.set(Math.cos(k.sunAngle + 0.9) * 10, 12, Math.sin(k.sunAngle + 0.9) * 10);
+    this.rim.color.setHex(k.night > 0.45 ? 0x7aa4e8 : 0xd8ecff);
+    this.rim.intensity = k.night > 0.45 ? 0.72 : 0.52;
     this.city.setNight(k.night, k.sunAngle);
   }
 
@@ -442,7 +527,14 @@ export class Board3D {
           const winner = this.winner === this.tokens.indexOf(t);
           t.character.setBase(winner ? 'cheer' : t.inJail ? 'sit' : 'idle');
           if (allStill && t.pendingReaction) {
-            if (!this.reduceMotion && !winner) t.character.react(t.pendingReaction);
+            if (!this.reduceMotion && !winner) {
+              t.character.react(t.pendingReaction);
+              if (Number.isFinite(this.speed) && (t.pendingReaction === 'collect' || t.pendingReaction === 'cheer')) {
+                const origin = t.mesh.position.clone();
+                origin.y += 0.55;
+                this.fx.burstCoins(origin, t.pendingReaction === 'cheer' ? 14 : 9);
+              }
+            }
             t.pendingReaction = null;
           }
           t.mesh.rotation.y = turnTowards(t.mesh.rotation.y, restYaw(t.mesh.position), turnK);
@@ -492,13 +584,27 @@ export class Board3D {
       }
     }
     this.city.update(dt, this.reduceMotion);
+    this.fx.update(dt);
+    // Animazione elastica di apparizione per le nuove costruzioni
+    for (let i = this.popAnims.length - 1; i >= 0; i--) {
+      const a = this.popAnims[i];
+      a.t = Math.min(1, a.t + dt * 3.2);
+      const ease = a.t < 1 ? 1 + Math.sin(a.t * Math.PI) * 0.24 * (1 - a.t) - (1 - a.t) ** 3 : 1;
+      a.obj.scale.setScalar(Math.max(0.01, ease));
+      if (a.t >= 1) {
+        a.obj.scale.setScalar(1);
+        this.popAnims.splice(i, 1);
+      }
+    }
     this.rig.update(dt, this.cameraMode === 'overview' ? null : this.tokens[this.focusPlayer]?.mesh ?? null, this.reduceMotion);
     this.renderer.render(this.scene, this.camera);
     this.placeTag();
-    // tutto fermo da qualche secondo (pedine, dadi, camera, cielo, reazioni): ci si ferma
+    // tutto fermo da qualche secondo (pedine, dadi, camera, cielo, reazioni, particelle): ci si ferma
     const calm =
       !moving &&
       !this.skyMoving &&
+      !this.fx.active &&
+      this.popAnims.length === 0 &&
       this.rig.settled &&
       this.winner === null &&
       this.dice.visibleUntil === 0 &&
@@ -700,6 +806,8 @@ export class Board3D {
 
   dispose(): void {
     this.disposed = true;
+    this.fx.clear();
+    this.popAnims.length = 0;
     for (const t of this.tokens) t.character?.dispose();
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();

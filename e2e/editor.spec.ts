@@ -83,7 +83,7 @@ test('un link rovinato lo dice e non cambia niente', async ({ page }, info) => {
   await page.goto('./#tabellone=zAAAA');
   await page.locator('#setup-form').waitFor();
   await expect(page.locator('.notice')).toContainText('non è valido');
-  await expect(page.locator('#setup-form input[name=board]')).toHaveCount(2);
+  await expect(page.locator('#setup-form input[name=board]')).toHaveCount(3);
 });
 
 test('l\'editor sta in uno schermo da telefono', async ({ page }) => {
