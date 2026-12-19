@@ -573,7 +573,7 @@ function timing(d: Draft): BeatTiming {
     const per = n > 7 ? Math.max(55, Math.round(base.normal * (7 / n))) : base.normal;
     return { normal: Math.min(per * n, 1000), fast: Math.min(Math.round((per * n) / 2), 500), instant: 0 };
   }
-  const k = d.weight === 'big' ? 1.1 : d.weight === 'small' ? 0.75 : 1;
+  const k = d.weight === 'big' ? 1.19 : d.weight === 'small' ? 0.62 : 1;
   return { normal: Math.round(base.normal * k), fast: Math.round(base.fast * k), instant: base.instant };
 }
 

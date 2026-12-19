@@ -173,8 +173,10 @@ export function showMoment(m: Moment, color: string, pace = 1): void {
 export function animateMoney(root: ParentNode, changes: MoneyChange[], format: (n: number) => string, finalOf: (seat: number) => number, pace = 1): void {
   const reduced = motionReduced();
   for (const { seat, delta } of changes) {
-    const el = root.querySelector<HTMLElement>(`.player[data-seat="${seat}"] .money`);
-    if (!el) continue;
+    const display = root.querySelectorAll<HTMLElement>(`.player[data-seat="${seat}"] .money, [data-turn-money="${seat}"]`);
+    for (const el of display) animateBalance(el, delta, finalOf(seat));
+  }
+  function animateBalance(el: HTMLElement, delta: number, end: number) {
     const chip = document.createElement('span');
     chip.className = `money-delta ${delta > 0 ? 'up' : 'down'}`;
     chip.setAttribute('aria-hidden', 'true');
@@ -182,8 +184,7 @@ export function animateMoney(root: ParentNode, changes: MoneyChange[], format: (
     el.before(chip);
     chip.style.animationDuration = `${1600 / pace}ms`;
     setTimeout(() => chip.remove(), 1600 / pace);
-    if (reduced) continue;
-    const end = finalOf(seat);
+    if (reduced) return;
     const start = end - delta;
     const t0 = performance.now();
     const step = (now: number) => {

@@ -40,7 +40,7 @@ export function lineup(stage:HTMLElement){
   function paint(now:number){
     const dt=Math.max(0,Math.min(.08,(now-last)/1000));
     last=now;
-    const still=motionReduced();
+    const still = motionReduced() || document.documentElement.dataset.pace === 'istantanea';
     for(const actor of cast){
       if(!still && now>=actor.next && !actor.piece.reacting){
         actor.piece.react(gestures[Math.floor(Math.random()*gestures.length)]);

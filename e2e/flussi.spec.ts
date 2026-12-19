@@ -32,6 +32,7 @@ async function avviaDuePersone(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: 'Nome giocatore 2' }).fill('Bea');
   await page.getByRole('combobox', { name: 'Chi controlla il giocatore 2' }).selectOption('human');
   await page.getByRole('button', { name: /Inizia la partita/ }).click();
+  await page.locator('.game').waitFor();
   await expect(page.getByRole('button', { name: 'Lancia i dadi' })).toBeVisible();
 }
 
@@ -64,6 +65,7 @@ test.describe('flussi di gioco nel browser', () => {
     const soldiPrima = prima.players[acquirente].money;
     const proprietaPrima = Object.keys(prima.ownership);
 
+    await expect(page.locator('.payment-preview strong')).toContainText(String(soldiPrima));
     const preview = await page.locator('.payment-preview b').innerText();
     // Compra la casella su cui è arrivato
     await page.getByRole('button', { name: /^Compra / }).click();
@@ -118,6 +120,7 @@ test.describe('flussi di gioco nel browser', () => {
     const soldiVenditorePrima = primaScambio.players[venditore].money;
 
     // La persona di turno apre lo scambio, offre 100 e chiede la prima via del venditore
+    await pannello.locator('.turn-more summary').click();
     await pannello.getByRole('button', { name: /Proponi scambio/ }).click();
     await pannello.getByRole('group', { name: 'Tu dai' }).getByRole('spinbutton', { name: 'Soldi' }).fill('100');
     const casellaScelta = pannello.getByRole('group', { name: /^Chiedi a / }).getByRole('checkbox').first();
@@ -156,6 +159,7 @@ test.describe('flussi di gioco nel browser', () => {
     // Il primo offerente fa un'offerta, il secondo passa
     await page.getByRole('button', { name: /^Offri / }).first().click();
     await expect(page.locator('.auction .bid-scale b')).toHaveCount(2);
+    await expect(page.locator('.auction-amounts')).toContainText('Rilancio minimo');
     await page.getByRole('button', { name: 'Passa', exact: true }).click();
 
     const dopoAsta = await leggiStato(page);

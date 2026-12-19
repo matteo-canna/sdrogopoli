@@ -99,10 +99,13 @@ export class Board3D {
   private nextMix=0;
   private lastDecision=-Infinity;
   private majorCue = false;
+  private lastStep = -1;
+  private stepUntil = 0;
+  private arrived = false;
   private frameShot(kind: Shot['kind'], subject: THREE.Object3D | null, duration: number) {
     if (!this.majorCue && kind !== 'intro' && kind !== 'victory') return;
     if (this.cameraMode !== 'follow' || this.reduceMotion || this.rig.moved || !Number.isFinite(this.speed)) return;
-    this.shot = { kind, subject, duration, lake:!!this.lake, progress: 0 };
+    this.shot = { kind, subject, duration: kind === 'auction' || kind === 'duel' ? duration * 1.25 : duration, lake:!!this.lake, progress: 0 };
   }
   private selected: string | null = null;
   private resizeObserver: ResizeObserver;
@@ -292,6 +295,7 @@ export class Board3D {
   // Salta le animazioni in corso: dadi fermi sul risultato e pedine già arrivate.
   skip(): void {
     this.lake?.skip();
+    this.stepUntil = 0;
     this.shot = null;
     this.popAnims.forEach(a => {
       a.obj.scale.setScalar(1);
@@ -595,9 +599,11 @@ export class Board3D {
       const district = event && sp.type === 'property' && sp.group === event.group;
       const auction = this.lastState?.auction?.spaceId === sp.id;
       const pulse = still ? 1 : 0.8 + 0.2 * Math.sin(this.clock.elapsedTime*5 - ahead*0.68);
-      const opacity = focus || auction ? 1 : ahead > 0 ? 0.87*pulse : district ? pulse : i === active ? (still ? 1 : 0.87 + 0.13 * Math.sin(this.clock.elapsedTime * 4)) : 0;
+      const decision = this.lastState?.phase === 'buy' || this.lastState?.phase === 'cardChoice';
+      const trail = !still && this.lastStep === i && this.stepUntil > this.clock.elapsedTime;
+      const opacity = (decision && !next && i === active) || focus || auction || trail ? 1 : ahead > 0 ? 0.87*pulse : district ? pulse : i === active ? (still ? 1 : 0.87 + 0.13 * Math.sin(this.clock.elapsedTime * 4)) : 0;
       mat.opacity += (opacity - mat.opacity) * k;
-      mat.color.setHex(focus ? 0x42f7ef : auction ? 0xb389ff : ahead >= 0 ? 0xffc421 : district && eventColor ? eventColor : 0xffc421);
+      mat.color.setHex(trail && this.arrived ? 0xfff0ae : trail ? 0xffd57a : focus ? 0x42f7ef : auction ? 0xb389ff : ahead >= 0 ? 0xffc421 : district && eventColor ? eventColor : 0xffc421);
       edge.visible = mat.opacity > 0.01;
       const face = (tile.material as THREE.MeshStandardMaterial[])[1];
       face.emissiveIntensity = 0.045 + 0.38 * this.night + 0.2 * mat.opacity;
@@ -742,6 +748,9 @@ export class Board3D {
         this.lake?.land(hop.index);
         t.queue.shift();
         t.hopTime = t.queue.length ? t.hopTime - dur : 0;
+        this.lastStep = hop.index;
+        this.arrived = !t.queue.length;
+        this.stepUntil = this.clock.elapsedTime + (this.arrived ? .56 : .17) / this.speed;
         if (!t.queue.length) {
           this.fx.land(hop.to);
           t.character.land();
@@ -835,6 +844,7 @@ export class Board3D {
     const calm =
       (!this.cinema || still || this.rig.moved) &&
       !moving &&
+      this.stepUntil <= this.clock.elapsedTime &&
       !this.shot &&
       !this.skyMoving &&
       !drawing &&

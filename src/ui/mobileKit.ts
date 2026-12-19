@@ -7,7 +7,9 @@
 // - Schermo acceso: durante la partita il telefono non si spegne mentre giocano gli altri.
 import { applyAction, heroBuildCost, HOTEL, ownsWholeGroup, type GameContext, type GameState, type PropertySpace } from '../engine';
 import { getLang, groupName, spaceName, type Lang } from '../i18n';
-import { escapeHtml } from './view';
+import { balancePreview, escapeHtml, projectedRent } from './view';
+import { t } from '../i18n';
+import './styles/turn.css';
 
 // Testi nelle tre lingue (qui e non nei cataloghi, per non appesantire l'avvio).
 const TEXTS: Record<Lang, Record<string, string>> = {
@@ -127,13 +129,17 @@ export function buildPanel(state: GameState, ctx: GameContext, money: (n: number
       const cost = heroBuildCost(state, me.id, sp.housePrice);
       const name = escapeHtml(spaceName(sp.id));
       const pips = Array.from({ length: 4 }, (_, i) => `<i class="${n >= HOTEL ? 'hotel' : i < n ? 'on' : ''}"></i>`).join('');
+      const canAdd = legal(state, ctx, { type: 'build', spaceId: sp.id });
       return `<li><span class="bs-name">${name}<small>${housesLabel(n)}</small></span><span class="bs-pips" aria-hidden="true">${pips}</span>
         <button data-action="sell" data-space="${sp.id}" aria-label="${escapeHtml(tx('remove', { name: spaceName(sp.id), amount: money(sp.housePrice / 2) }))}" ${n > 0 && legal(state, ctx, { type: 'sell', spaceId: sp.id }) ? '' : 'disabled'}>−</button>
-        <button data-action="build" data-space="${sp.id}" aria-label="${escapeHtml(tx('add', { name: spaceName(sp.id), amount: money(cost) }))}" ${legal(state, ctx, { type: 'build', spaceId: sp.id }) ? '' : 'disabled'}>+</button></li>`;
+        <button data-action="build" data-space="${sp.id}" aria-label="${escapeHtml(tx('add', { name: spaceName(sp.id), amount: money(cost) }))}" ${canAdd ? '' : 'disabled'}>+</button>
+        ${canAdd ? `<div class="build-impact">${balancePreview(me.money, me.money - cost)}
+          <small>${t('table.nextRent')} · ${money(projectedRent(state, ctx, sp.id))}</small></div>` : ''}</li>`;
     }).join('');
     return `<section class="bs-group" style="--g:${g.color}">
       <h4><span class="dot" style="background:${g.color}"></span><span>${escapeHtml(groupName(gid))}</span>
         ${step.length > 1 ? `<button class="bs-step" data-action="buildGroup" data-group="${gid}" aria-label="${escapeHtml(tx('group', { amount: money(stepCost) }))}" ${stepOk ? '' : 'disabled'}>${tx('step', { amount: money(stepCost) })}</button>` : ''}</h4>
+      ${stepOk && step.length > 1 ? balancePreview(me.money, me.money - stepCost) : ''}
       ${mortgaged ? `<p class="hint">${tx('mortgaged')}</p>` : ''}
       <ul>${rows}</ul>
     </section>`;

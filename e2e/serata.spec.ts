@@ -47,6 +47,7 @@ test('una serata tra amici dalla schermata iniziale ai momenti decisivi', async 
   await expect(segreto).toContainText('Vale');
 
   // scambio giusto: il banchiere prepara uno scambio o dice che adesso non ce ne sono
+  await page.locator('.turn-more summary').click();
   await page.click('[data-action=openTrade]');
   await page.click('[data-action=fairTrade]');
   await expect(page.locator('.error, #trade-form .trade-verdict').first()).toBeVisible();

@@ -5,6 +5,13 @@ for (const [id,width] of [['lago',390],['alpi',820],['venti',1440]] as const) {
   test('Progetti e catene, partita breve su '+id,async ({page},info)=>{
     await page.setViewportSize({width,height:900});
     await page.emulateMedia({reducedMotion:'reduce'});
+    // Riproduce anche la distribuzione iniziale e le personalità dei computer.
+    await page.addInitScript(seed => {
+      Math.random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 2 ** 32;
+      };
+    }, { lago: 7101, alpi: 7102, venti: 7103 }[id]);
     await apri(page,{'sdrogopoli-vista':'2d','sdrogopoli-tabellone':id,'sdrogopoli-velocita':'istantanea'});
     await page.check('[name=preset][value=breve]');
     await page.click('.house-rules > summary');

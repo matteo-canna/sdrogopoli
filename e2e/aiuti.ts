@@ -34,8 +34,8 @@ export async function stato(page: Page): Promise<{
 // Fa giocare la persona: il pulsante principale, altrimenti passa o rinuncia.
 export async function giocaUnPasso(page: Page): Promise<void> {
   const primo = async (sel: string) => {
-    const l = page.locator(sel).first();
-    return (await l.count()) && (await l.isVisible()) && (await l.isEnabled()) ? l : null;
+    const l = page.locator(sel).and(page.locator('button:visible:enabled')).first();
+    return await l.count() ? l : null;
   };
   const l =
     (await primo('.handoff [data-action=handoff]')) ??

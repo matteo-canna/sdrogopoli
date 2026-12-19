@@ -1,0 +1,49 @@
+.game .turn-more { min-width: 0; align-self: stretch }
+.game .turn-more summary,
+.game .property-details summary {
+  display: list-item; cursor: pointer; min-height: 44px; padding: 11px 9px;
+  color: var(--ticket-ink); background: var(--ticket-paper);
+  border: 1px solid var(--ticket-foil); border-radius: var(--radius); font-weight: 750;
+}
+.game .turn-more button { display: block; width: 100%; margin-top: 5px }
+.game .payment-preview { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 9px; font-size: .79rem }
+.game .payment-preview span:last-child { white-space: nowrap }
+.game .payment-preview[data-short=true] b { color: var(--danger) }
+.game .pop-main .payment-preview { color: var(--paper); width: 100% }
+.game .pop-main .payment-preview b { color: var(--mint, #a5f5cb) }
+.game .pop-main .payment-preview[data-short=true] b { color: #ffb3af }
+.game .pop-main > .primary { white-space: normal; line-height: 1.15 }
+.game .space.decision-space:not(.in-transit) { outline: 2px solid #ffc96c; outline-offset: -2px }
+.game .property-details { margin-block: 6px }
+.game .property-option { display: grid; gap: 4px; padding-block: 4px; min-width: 0 }
+.game .property-option .payment-preview,
+.game .build-impact { color: var(--ticket-ink); background: var(--ticket-paper); border-radius: var(--radius); padding: 4px 7px }
+.game .build-impact { grid-column: 1/-1 }
+.game .space-card .property-option .payment-preview b,
+.game .build-impact .payment-preview b { color: inherit }
+.game .space-card .property-option .payment-preview[data-short=true] b,
+.game .build-impact .payment-preview[data-short=true] b { color: #861b2a }
+.game .auction-amounts { display: grid; gap: 5px; font-variant-numeric: tabular-nums }
+.game button[data-action=bid] small { display: block; margin-top: 2px; font-size: .72em; line-height: 1.15 }
+.game .trade-facts, .game .trade-recap:not(:empty) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+.game .trade-recap > span { padding: 5px; border-radius: var(--radius); background: var(--ticket-paper); color: var(--ticket-ink); overflow-wrap: anywhere }
+.game :is(.trade-facts,.trade-recap) strong { display: block; margin-bottom: 3px }
+.game .trade-facts small { display: block; margin-bottom: 4px }
+.game .trade-facts > :first-child, .game .trade-recap > :first-child { border-inline-start: 3px solid #ef997d }
+.game .trade-facts > :last-child, .game .trade-recap > :last-child { border-inline-start: 3px solid #54ba9b }
+.game [data-turn-money] { font-variant-numeric: tabular-nums }
+.game .turn-stats .money-delta { position: static; font-size: .78em }
+@media (max-width: 900px) {
+  .game > .card-slot { flex: 0 0 auto; min-height: 0 }
+  .game > .card-slot .space-card {
+    position: relative; inset: auto; transform: none; width: 100%; max-height: 33dvh;
+    overscroll-behavior: contain; animation: sheet-in .2s ease-out;
+  }
+  .game .action-bar .turn-more { flex: 1 1 100%; grid-column: 1/-1 }
+  .game .action-bar .payment-preview { width: 100% }
+  @keyframes sheet-in { from { opacity: 0; translate: 0 12px } }
+}
+html:is([data-motion=ridotto],[data-pace=istantanea]) .game > .card-slot .space-card { animation: none }
+@media (prefers-reduced-motion: reduce) {
+  .game > .card-slot .space-card { animation: none }
+}

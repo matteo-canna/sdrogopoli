@@ -76,6 +76,7 @@ test('sul telefono il consiglio del banchiere è un pulsante in alto e si apre',
 test('costruire dal pannello del turno e tasto Indietro', async ({ page }) => {
   const prefs = { 'sdrogopoli-vista': '2d', 'sdrogopoli-tutorial': '{"on":false}', 'sdrogopoli-velocita': 'istantanea' };
   await loadFixture(page, 'costruzione', { prefs });
+  await page.locator('.turn-more summary').click();
   const apriCantiere = page.locator('.action-bar [data-action=openBuild]');
   await expect(apriCantiere).toBeInViewport({ ratio: 1 });
   await apriCantiere.click();
@@ -97,6 +98,7 @@ test('costruire dal pannello del turno e tasto Indietro', async ({ page }) => {
 
 test('nello scambio il pulsante per proporre resta sullo schermo', async ({ page }) => {
   await loadFixture(page, 'costruzione', { prefs: { 'sdrogopoli-vista': '2d', 'sdrogopoli-tutorial': '{"on":false}' } });
+  await page.locator('.turn-more summary').click();
   await page.locator('.action-bar [data-action=openTrade]').click();
   await expect(page.locator('#trade-form button[type=submit]')).toBeInViewport({ ratio: 1 });
 });

@@ -79,6 +79,7 @@ export function matchLoading(state:GameState,phones:Set<number>){
   screen.addEventListener('cancel',e=>e.preventDefault());
   window.scrollTo({top:0,behavior:'instant'});
   screen.showModal();
+  const quick = motionReduced() || document.documentElement.dataset.pace === 'istantanea';
   let cast:ReturnType<typeof import('./three/lineup').lineup>|undefined;
   return {
     async prepare(){
@@ -102,7 +103,7 @@ export function matchLoading(state:GameState,phones:Set<number>){
         await frame();
       }
       cast?.show();
-      if(cast && !motionReduced())await wait(1050);
+      if(cast && !quick)await wait(1050);
       show(build);
       await painted();
     },
@@ -112,7 +113,7 @@ export function matchLoading(state:GameState,phones:Set<number>){
       await painted();
       done=total;
       show(ready);
-      await wait(motionReduced()?80:320);
+      await wait(quick ? 80 : 320);
     },
     close(){
       window.removeEventListener('resize',arrange);

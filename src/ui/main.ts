@@ -917,7 +917,7 @@ function turnHtml(s: GameState): string {
       <span class="turn-stats"><span>${s.rules?.maxRounds
         ? t('round.ofMax', { n: s.round, max: s.rules.maxRounds })
         : t('round.n', { n: s.round })}</span>
-        <span>${t('player.cash')} <b>${money(p.money)}</b></span></span>
+        <span>${t('player.cash')} <b data-turn-money="${id}">${money(p.money)}</b></span></span>
       ${online ? `<span class="pill clock" data-clock aria-label="${t('online.clock')}" ${timeLeft() === null ? 'hidden' : ''}>${clockText(timeLeft() ?? 0)}</span>` : ''}
       ${s.rules?.parkPot ? `<span class="pill" title="${t('game.potTitle')}">${toolIcon('seat')} ${board.currency.symbol} ${s.pot}</span>` : ''}
       ${goalPill(s)}
@@ -1436,20 +1436,26 @@ function fillPanels(s: GameState): void {
   app.querySelector('.action-bar')!.innerHTML = phone
     ? `<div class="bar-head">${turnHtml(s)}${adviceIconHtml(s)}<button class="drawer-btn" data-action="drawer" aria-expanded="${drawerOpen}">${toolIcon('pawn')} ${t('side.players')}</button></div>${controlsHtml(s)}${guestWallet(s)}`
     : '';
-  // Sposta il pulsante esistente, mantenendo delega, focus e scorciatoie.
-  // Le decisioni con più alternative restano insieme nel pannello.
-  if (!phone) {
-    const turn = game.querySelector<HTMLElement>('.hud > .turn')!;
-    const primary = game.querySelector('.hud > .actions > .primary:is([data-action=roll],[data-action=endTurn])');
-    if (primary && !s.trade && !s.players[s.current].inJail) {
+  const actions = game.querySelector(phone ? '.action-bar > .actions' : '.hud > .actions');
+  const primary = actions?.querySelector<HTMLButtonElement>(':scope > button.primary');
+  if (primary && actions) {
+    const optional = actions.querySelectorAll<HTMLButtonElement>(':scope > button:is([data-action=openTrade],[data-action=openBuild])');
+    if (optional.length) {
+      const menu = document.createElement('details');
+      menu.className = 'turn-more';
+      menu.dataset.panel = 'turn-more';
+      const summary = document.createElement('summary');
+      summary.textContent = t('table.moreActions');
+      menu.append(summary, ...optional);
+      actions.append(menu);
+    }
+    // Le fasi con più alternative restano leggibili nel pannello, con il pulsante principale per primo.
+    if (!phone && !s.trade && !s.players[s.current].inJail && primary.matches('[data-action=roll],[data-action=endTurn],[data-action=buy]')) {
       const slot = document.createElement('div');
       slot.className = 'actions pop-main';
       slot.dataset.skip = t('board3d.skip');
-      slot.append(primary);
-      // anche le altre mosse semplici del turno (scambio, cantiere, annulla) vanno accanto: tutte in un posto solo
-      const rest = game.querySelectorAll<HTMLElement>('.hud > .actions > button');
-      if (rest.length <= 3) slot.append(...rest);
-      turn.append(slot);
+      slot.append(...actions.querySelectorAll(':scope > .payment-preview'), primary);
+      game.querySelector('.hud > .turn')!.append(slot);
     }
   }
   game.classList.toggle('compact-players',compact);
@@ -1460,7 +1466,13 @@ function fillPanels(s: GameState): void {
   const toolsInDrawer = phone && viewMode === '2d';
   app.querySelector('.view-buttons.overlay')!.innerHTML = toolsInDrawer ? '' : viewButtons(phone ? 'map' : 'all');
   app.querySelector('.view-buttons.in-drawer')!.innerHTML = phone ? viewButtons(toolsInDrawer ? 'all' : 'extra') : '';
-  app.querySelector('.card-slot')!.innerHTML = selected ? renderSpaceCard(s, selected) : '';
+  const stage = game.querySelector('.stage')!;
+  const card = game.querySelector<HTMLElement>('.card-slot')!;
+  if (phone && card.parentElement === stage) stage.after(card);
+  else if (!phone && card.parentElement !== stage) stage.append(card);
+  card.innerHTML = selected ? renderSpaceCard(s, selected) : '';
+  const details = card.querySelector<HTMLDetailsElement>('[data-panel]');
+  if (details) details.open = openPanels.has(details.dataset.panel!);
   const modalSlot = app.querySelector('.modal-slot');
   if (modalSlot) {
     modalSlot.innerHTML = activeModal === 'overview' ? renderOverviewModal(s) : activeModal === 'shortcuts' ? renderShortcutsModal() : '';

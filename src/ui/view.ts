@@ -4,12 +4,12 @@ import { softHyphens, tileCaption } from '../i18n/tileCaption';
 import { projectArt } from './projectArt';
 import { rentExposure } from '../engine/botPlan';
 import { interestOn } from '../engine/rules';
-import { postcard, gavel } from './cardArt';
+import { gavel } from './cardArt';
 import { seal, toolIcon } from './mapTools';
 // Funzioni di rendering: trasformano lo stato del motore in HTML.
 import { board, cards, currentBoard } from '../data';
 import { boardArt } from './boardArt';
-import { actingPlayer, findCard, gameCards, BOT_LEVELS, MAX_COUNTERS, tradeCompletions, tradeVerdict, BANKER_TIP, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, transferInterest, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
+import { type GameContext, actingPlayer, findCard, gameCards, BOT_LEVELS, HOTEL, MAX_COUNTERS, tradeCompletions, tradeVerdict, BANKER_TIP, BOT_STYLES, canTakeLoan, completeGroups, computeRent, debtOptions, heroBuildCost, heroBuyPrice, heroForPlayer, heroJailFine, landmarkPrice, liquidationValue, LANDMARK_IDS, LOAN_AMOUNTS, LOAN_INSTALLMENT, loanDebtFor, MIN_BID, minRaise, netWorth, ownsWholeGroup, sharePrice, sharesOf, transferInterest, unmortgageCost, FOUNTAIN_FACTOR, MARKET_HALL_PAY, SHARE_CUT, SHARES_PER_GROUP, THEATRE_MIN_RENT, type BotProfile, type GameState, type LandmarkId, type Space, type TradeSide } from '../engine';
 import { appearanceOf, characterImg, inkOn, playerColor, playerMarks } from './characters';
 import { cardOption, spaceName, t, tn, type MsgKey } from '../i18n';
 
@@ -150,6 +150,8 @@ export function renderBoard(state: GameState, selected: string | null): string {
   return boardCells(state, selected).join('');
 }
 function boardCells(state: GameState, selected: string | null): string[] {
+  const destination = state.auction?.spaceId ??
+    (['buy', 'cardChoice', 'endTurn'].includes(state.phase) ? board.spaces[state.players[state.current].position]?.id : undefined);
   const stop = selected ?? board.spaces[state.players[state.current]?.position ?? 0]?.id;
   const marks = playerMarks(state.players);
   const cells = board.spaces.map((space, i) => {
@@ -171,7 +173,7 @@ function boardCells(state: GameState, selected: string | null): string[] {
     const icon = ICONS[space.type] ? `<span class="icon">${ICONS[space.type]}</span>` : '';
     const label = spaceLabel(state, i);
     return `
-      <button class="space ${state.event && space.type === 'property' && space.group === state.event.group ? 'district-event' : ''} ${state.auction?.spaceId === space.id ? 'under-auction' : ''} ${side(i)} t-${space.type} ${own ? 'owned' : ''} ${selected === space.id ? 'selected' : ''} ${own?.mortgaged ? 'mortgaged' : ''}"
+      <button class="space ${state.event && space.type === 'property' && space.group === state.event.group ? 'district-event' : ''} ${state.auction?.spaceId === space.id ? 'under-auction' : ''} ${side(i)} t-${space.type} ${own ? 'owned' : ''} ${selected === space.id ? 'selected' : ''} ${destination === space.id ? 'decision-space' : ''} ${own?.mortgaged ? 'mortgaged' : ''}"
         style="grid-row:${row};grid-column:${col}${own ? `;--own:${ownColor}` : ''}" data-space="${space.id}" tabindex="${space.id === stop ? 0 : -1}" aria-label="${escapeHtml(label)}">
         ${color ? `<span class="band" style="background:${color}">${symbolHtml(space)}${housePips(own?.houses ?? 0)}${space.type === 'property' && state.landmarks?.[space.group] ? `<span class="lm" title="${t(`landmarkName.${state.landmarks[space.group].id}` as MsgKey)}">${LANDMARK_ICONS[state.landmarks[space.group].id]}</span>` : ''}</span>` : ''}
         ${owner}
@@ -276,7 +278,6 @@ export function renderSpaceCard(state: GameState, spaceId: string): string {
   if (!space) return '';
   return `<div class="space-card" role="dialog" aria-label="${escapeHtml(spaceName(space.id))}">
     <button class="card-close" data-action="closeCard" aria-label="${t('card.close')}">${toolIcon('close')}</button>
-    ${postcard(space.type === 'card' ? space.deck : space.type,groupColor(space))}
     ${renderSpaceDetails(state, spaceId)}
   </div>`;
 }
@@ -285,7 +286,7 @@ export function renderSpaceCard(state: GameState, spaceId: string): string {
 export function renderSpaceDetails(state: GameState, spaceId: string): string {
   const space = board.spaces.find((s) => s.id === spaceId)!;
   const own = state.ownership[space.id];
-  const lines: string[] = [];
+  const lines: string[] = [], quick: string[] = [];
   if (space.type === 'property') {
     const labels = [t('space.land'), ...[1, 2, 3, 4].map((n) => tn('space.houses', n)), t('space.hotelCap')];
     lines.push(`<p>${t('space.priceHouse', { price: money(space.price), house: money(space.housePrice) })}</p>`);
@@ -304,28 +305,38 @@ export function renderSpaceDetails(state: GameState, spaceId: string): string {
   if (own) {
     const ownerName = escapeHtml(state.players[own.owner].name);
     const rent = computeRent(state, { board, cards }, space.id, 7);
-    lines.push(`<p class="owner-line">${t('space.owner')} ${playerBadge(state, own.owner, 'token')} <strong>${ownerName}</strong>${own.mortgaged ? ` (${t('space.mortgaged')})` : ''}</p>`);
-    if (space.type !== 'utility') lines.push(`<p>${t('space.rentNow', { amount: money(rent) })}</p>`);
+    quick.push(`<p class="owner-line">${t('space.owner')} ${playerBadge(state, own.owner, 'token')} <strong>${ownerName}</strong>${own.mortgaged ? ` (${t('space.mortgaged')})` : ''}</p>`);
+    if (space.type !== 'utility') quick.push(`<p>${t('space.rentNow', { amount: money(rent) })}</p>`);
+  }
+  if (!own && 'price' in space) quick.push(`<p>${t('space.price', { price: money(space.price) })}</p>`);
+  if (space.type === 'property') {
+    const group = board.groups.find(g => g.id === space.group);
+    if (group) quick.push(`<small>${escapeHtml(group.name)}${own ? ' · ' + (own.houses === HOTEL ? t('space.hotelCap') : own.houses ? tn('space.houses', own.houses) : t('space.land')) : ''}</small>`);
   }
   if (space.type === 'property' && state.phase !== 'gameOver') lines.push(groupNote(state, space.group, space.id));
-  if (space.type === 'property') lines.push(groupExtras(state, space.group));
+  if (space.type === 'property') quick.push(groupExtras(state, space.group));
 
   const buttons: string[] = [];
   const canManage = own && own.owner === state.current && state.phase !== 'gameOver';
   if (canManage && 'mortgage' in space) {
+    const balance = state.players[state.current].money;
+    const option = (action: string, label: string, delta: number, extra = '') =>
+      `<div class="property-option"><button data-action="${action}" data-space="${space.id}">${label}</button>${balancePreview(balance, balance + delta)}${extra}</div>`;
     if (space.type === 'property' && !own.mortgaged) {
       const buildPrice = heroBuildCost(state, state.current, space.housePrice);
-      buttons.push(`<button data-action="build" data-space="${space.id}">${t('btn.build', { amount: money(buildPrice) })}</button>`);
+      if (own.houses < HOTEL) buttons.push(option('build', t('btn.build', { amount: money(buildPrice) }), -buildPrice,
+        `<small>${t('table.nextRent')} · ${money(projectedRent(state, { board, cards }, space.id))}</small>`));
       if (own.houses > 0) buttons.push(`<button data-action="sell" data-space="${space.id}">${t('btn.sellHouse', { amount: money(space.housePrice / 2) })}</button>`);
     }
-    if (!own.mortgaged) buttons.push(`<button data-action="mortgage" data-space="${space.id}">${t('btn.mortgage', { amount: money(space.mortgage) })}</button>`);
-    else buttons.push(`<button data-action="unmortgage" data-space="${space.id}">${t('btn.unmortgage', { amount: money(unmortgageCost(space.mortgage)) })}</button>`);
+    if (!own.mortgaged) buttons.push(option('mortgage', t('btn.mortgage', { amount: money(space.mortgage) }), space.mortgage));
+    else buttons.push(option('unmortgage', t('btn.unmortgage', { amount: money(unmortgageCost(space.mortgage)) }), -unmortgageCost(space.mortgage)));
   }
 
   return `
     <div class="details">
       <h3>${groupColor(space) ? `<span class="dot" style="background:${groupColor(space)}"></span>${symbolHtml(space)}` : ''}${escapeHtml(spaceName(space.id))}</h3>
-      ${lines.join('')}
+      ${quick.join('')}
+      ${lines.some(Boolean) ? `<details class="property-details" data-panel="property-${space.id}"><summary>${t('table.spaceDetails')}</summary>${lines.join('')}</details>` : ''}
       ${buttons.length ? `<div class="actions">${buttons.join('')}</div>` : ''}
     </div>`;
 }
@@ -408,6 +419,17 @@ function renderLoanControls(state: GameState, playerId: number): string {
   </div>`;
 }
 
+export function balancePreview(before: number, after: number, label = t('table.balanceAfter')): string {
+  return `<div class="payment-preview" data-short="${after < 0}"><span>${label}</span>
+    <span><strong>${money(before)}</strong> → <b>${money(after)}</b></span></div>`;
+}
+
+export function projectedRent(state: GameState, ctx: GameContext, id: string): number {
+  const plot = state.ownership[id];
+  const ownership = { ...state.ownership, [id]: { ...plot, houses: Math.min(HOTEL, plot.houses + 1) } };
+  return computeRent({ ...state, ownership }, ctx, id, 7);
+}
+
 // Pulsanti delle azioni disponibili nella fase corrente.
 export function renderTurnActions(state: GameState, opts?: { secretRevealed?: boolean; online?: boolean }): string {
   if (state.phase === 'gameOver') {
@@ -452,7 +474,8 @@ export function renderTurnActions(state: GameState, opts?: { secretRevealed?: bo
     const offsets = a.highestBid === 0 ? [0, step * 4, step * 9] : [step, step * 5, step * 10];
     for (const delta of offsets) {
       const amount = base + delta;
-      b.push(`<button class="${delta === offsets[0] ? 'primary' : ''}" data-action="bid" data-amount="${amount}" ${amount > p.money ? 'disabled' : ''}>${t('btn.bid', { amount: money(amount) })}</button>`);
+      b.push(`<button class="${delta === offsets[0] ? 'primary' : ''}" data-action="bid" data-amount="${amount}" ${amount <= p.money ? `aria-describedby="bid-balance-${amount}"` : ''} ${amount > p.money ? 'disabled' : ''}>
+        ${t('btn.bid', { amount: money(amount) })}${amount <= p.money ? `<small id="bid-balance-${amount}" aria-hidden="true">${t('table.balanceIfWon')} · ${money(p.money - amount)}</small>` : ''}</button>`);
     }
     b.push(`<button data-action="pass">${t('btn.pass')}</button>`);
     return b.join('');
@@ -502,10 +525,8 @@ export function renderTurnActions(state: GameState, opts?: { secretRevealed?: bo
   } else if (state.phase === 'buy') {
     const space = board.spaces[p.position];
     const price = 'price' in space ? heroBuyPrice(state, p.id, space.price) : 0;
-    const remaining = p.money - price;
-    b.push(`<div class="payment-preview">${toolIcon('vault')}
-      <span>${remaining < 0 ? t('decision.short', { amount: money(-remaining) })
-        : t('decision.after') + ' · <b>' + money(remaining) + '</b>'}</span></div>`);
+    b.push(balancePreview(p.money, p.money - price,
+      p.money < price ? t('decision.short', { amount: money(price - p.money) }) : undefined));
     b.push(`<button class="primary" data-action="buy" ${p.money < price ? 'disabled' : ''}>${t('btn.buy', { space: escapeHtml(spaceName(space.id)), amount: money(price) })}</button>`);
     b.push(`<button data-action="decline">${t('btn.decline')}</button>`);
   } else if (state.phase === 'endTurn') {
@@ -563,9 +584,9 @@ function renderTradeOffer(state: GameState): string {
   const to = escapeHtml(state.players[tr.to].name);
   return `<div class="offer trade-offer">
     <h4>${tr.counters ? `${t('trade.counterTitle', { from, to })}` : `${toolIcon('trade')} ${t('trade.offerTitle', { from, to })}`}</h4>
-    <div class="offer-cols">
-      <div><span class="offer-label">${t('trade.gives', { name: from })}</span>${sideText(tr.give)}</div>
-      <div><span class="offer-label">${t('trade.asks', { name: from })}</span>${sideText(tr.get)}</div>
+    <div class="offer-cols trade-facts">
+      <div><strong>${t('trade.recapGive')}</strong><small>${to} → ${from}</small>${sideText(tr.get)}</div>
+      <div><strong>${t('trade.recapGet')}</strong><small>${from} → ${to}</small>${sideText(tr.give)}</div>
     </div>
     ${tradeSummaryHtml(state, tr)}
   </div>`;
@@ -627,6 +648,8 @@ function renderAuction(state: GameState): string {
       <progress aria-label="${t('secretAuction.title')}" max="${a.bidders.length}" value="${done}"></progress>
     </div>`;
   }
+  const minimum = a.highestBid + minRaise(state);
+  const bidder = state.players[actingPlayer(state)];
   const leader = a.highestBidder === null ? t('auction.noBid') : t('auction.bidBy', { amount: money(a.highestBid), name: escapeHtml(state.players[a.highestBidder].name) });
   const turn = escapeHtml(state.players[a.bidders[a.turn]].name);
   return `<div class="offer auction">${gavel}
@@ -634,6 +657,8 @@ function renderAuction(state: GameState): string {
     ${a.highestBid > 0 && 'price' in space
       ? bidScale(a.highestBid, space.price, leader)
       : `<p class="bid-price">${t('auction.highest')} <strong>${leader}</strong></p>`}
+    <div class="auction-amounts"><span>${t('table.minBid')} <b>${money(minimum)}</b></span>
+      ${!bidder.isBot && bidder.money >= minimum ? balancePreview(bidder.money, bidder.money - minimum, t('table.balanceIfWon')) : ''}</div>
     <div class="bid-seats" aria-hidden="true">${a.bidders.map((id) => `<span class="${a.highestBidder === id ? 'leading' : ''}">${playerBadge(state,id)}</span>`).join('')}</div>
     <p>${t('turn.of', { name: `<strong>${turn}</strong>` })} · ${t('auction.bidders', { names: a.bidders.map((id) => escapeHtml(state.players[id].name)).join(', ') })}</p>
   </div>`;
@@ -641,7 +666,7 @@ function renderAuction(state: GameState): string {
 
 // Riepilogo fisso in fondo al modulo dello scambio: cosa si dà e cosa si riceve.
 export function tradeRecapHtml(d: { give: TradeSide; get: TradeSide }): string {
-  return `<span><strong>${t('trade.recapGive')}</strong> ${sideText(d.give)}</span><span><strong>${t('trade.recapGet')}</strong> ${sideText(d.get)}</span>`;
+  return `<span><strong>${t('trade.recapGive')}</strong>${sideText(d.give)}</span><span><strong>${t('trade.recapGet')}</strong>${sideText(d.get)}</span>`;
 }
 
 // Modulo per preparare uno scambio: si scelgono il giocatore, le caselle e i soldi.
